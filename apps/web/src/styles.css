@@ -299,6 +299,9 @@ a {
 .list li.topic-row {
   flex-wrap: wrap;
 }
+.topic-row > .grow {
+  flex-basis: 100%;
+}
 .topic-row .meta {
   display: block;
   font-size: 0.85rem;
