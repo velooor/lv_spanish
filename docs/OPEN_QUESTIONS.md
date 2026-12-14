@@ -6,9 +6,13 @@ Things that need the user's decision or action. Claude logs them here instead of
 
 ## Open
 
-### Q2. Repository secrets for AI review and automerge (asked 2026-12-14)
+### Q2. Automerge and AI review: a label and two secrets (asked 2026-12-14, updated 2026-12-14)
 
-Optional: `ANTHROPIC_API_KEY` turns on the AI review job; `AUTOMERGE_TOKEN` (fine-grained: Contents, Pull requests and Workflows read/write, Actions read) turns on automerge. Without them both jobs pass without doing anything.
+The automerge workflow (`.github/workflows/automerge.yml`) is in place and matches lv_banking's, but GitHub still lacks what it needs. Claude can't do these steps: the merge guard (user's rule, 2026-12-13) blocks it from handling that label.
+
+1. Create the label (as in lv_banking): `! gh label create automerge --color 2EA043 --description "Merge when CI passes (automerge.yml)" -R velooor/lv_spanish`
+2. A fine-grained token for this repository only (Contents, Pull requests and Workflows read/write, Actions read), then `! gh secret set AUTOMERGE_TOKEN -R velooor/lv_spanish`.
+3. Optional: `! gh secret set ANTHROPIC_API_KEY -R velooor/lv_spanish` turns on the AI review (until then it passes without reviewing).
 
 ### Q4. Cloudflare account for deploys (asked 2026-12-14)
 

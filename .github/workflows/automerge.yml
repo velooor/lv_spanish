@@ -6,7 +6,7 @@ name: Automerge
 # decides what merges, by adding the label; Claude never merges.
 # The merge uses AUTOMERGE_TOKEN (the user's fine-grained token: Contents, Pull requests and
 # Workflows read and write, Actions read; Workflows because a PR may change these files): a merge made with the built-in
-# GITHUB_TOKEN would not start the CI run on main (which will deploy once there is an app). Without the secret: no merge.
+# GITHUB_TOKEN would not start the CI run on main that deploys. Without the secret: no merge.
 # Pinned by tools/repo/src/automerge.test.ts; docs/WORKFLOW.md § Automerge.
 on:
   workflow_run:
