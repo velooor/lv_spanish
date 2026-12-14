@@ -45,7 +45,7 @@ export const App = () => {
       <div className="shell">
         <header className="topbar">
           <a className="brand" href="#/train">
-            <img src="/icon.svg" alt="" width={22} height={22} />
+            <img src="/icon.svg" alt="" width={34} height={34} />
             <span>Español en marcha</span>
           </a>
         </header>

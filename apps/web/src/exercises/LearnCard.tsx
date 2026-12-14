@@ -2,6 +2,7 @@
 import type { LearnExercise } from '@lvs/domain';
 import { useState } from 'react';
 import { isGo, useKeys } from '../keys.ts';
+import { Speak } from './Speak.tsx';
 
 export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () => void }) => {
   const [flipped, setFlipped] = useState(false);
@@ -44,8 +45,9 @@ export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () =>
           </span>
         </span>
       </button>
-      <div className="feedback">
-        <button type="button" className="btn wide" onClick={onNext}>
+      <div className="feedback row">
+        <Speak text={card.es} />
+        <button type="button" className="btn grow" onClick={onNext}>
           Запомнил
           <kbd className="key" aria-hidden="true">
             Enter

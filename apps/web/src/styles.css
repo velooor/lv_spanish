@@ -120,15 +120,19 @@ a {
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  font: 700 1.15rem var(--font-display);
+  gap: 0.7rem;
+  /* Big, as the page's name (user, 2026-12-14: "title bigger"). */
+  font: 800 clamp(1.6rem, 6.5vw, 2.2rem) var(--font-display);
+  line-height: 1.1;
   font-stretch: 85%;
   letter-spacing: 0.01em;
   text-decoration: none;
 }
 .brand img {
-  border-radius: 6px;
-  box-shadow: 0 0 18px rgb(255 77 94 / 0.35);
+  width: 1.4em;
+  height: 1.4em;
+  /* The glow follows the icon's shape (a box-shadow would draw a square). */
+  filter: drop-shadow(0 0 10px rgb(255 77 94 / 0.4));
 }
 .screen {
   flex: 1;
@@ -486,6 +490,43 @@ a {
 .card:has(.option.ok),
 .card:has(.option.bad) {
   border-color: color-mix(in srgb, var(--state) 40%, transparent);
+}
+/* Pronunciation (Speak.tsx): a round glass button beside the Spanish. */
+.word-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.speak {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 46px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.speak:hover {
+  border-color: var(--gualda);
+  box-shadow: 0 0 18px rgb(255 201 60 / 0.3);
+}
+.speak .key {
+  margin: 0;
+}
+.feedback .speak {
+  margin-bottom: 0.75rem;
+}
+.feedback.row .speak {
+  margin-bottom: 0;
 }
 .kicker {
   margin-bottom: 0.35rem;

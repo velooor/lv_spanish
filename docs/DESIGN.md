@@ -40,7 +40,7 @@ Both fonts are self-hosted through `@fontsource-variable`, so the APK works offl
 
 ## Layout and screens
 
-- **Top bar**: the icon + "Español en marcha" (Bricolage, condensed), centred; not sticky.
+- **Top bar**: the icon + "Español en marcha" (Bricolage 800, condensed), centred; not sticky. It is big, `clamp(1.6rem, 6.5vw, 2.2rem)`, with the icon at 1.4 em (user, 2026-12-14: "title bigger").
 - **Nav** (`Nav.tsx`, every width): a floating glass pill at the bottom with Учить · Прогресс · Материалы · Настройки. The highlight (`.nav-glide`, the accent gradient with a warm glow) glides to the chosen link: 0.32 s, `--ease`; `Nav.tsx` measures the link into `--glide-x` / `--glide-w`. The nav sits outside the top bar, so its `backdrop-filter` traps nothing.
 - **Train**: topic chip (opens the topic picker sheet), mode pills (the chosen one has a gualda underline), the **session runway**, then one exercise card, max width 560 px. Empty or caught-up state: a short message.
 - **Session runway** (`screens/Runway.tsx`): one thin tick per exercise, spread across the width with a `n/total` count on the right. Right is green, wrong rose, a learn card seen gold, and each glows. The current exercise is a tall glowing white line, upcoming ones are dim. The ticks rise once when the session loads (22 ms stagger).
@@ -63,6 +63,7 @@ Both fonts are self-hosted through `@fontsource-variable`, so the APK works offl
 - `.sheet`: the topic picker, glass.
 - `.bar`, `.legend`, `.facts`, `.topic-stats`.
 - `kbd.key`: key badges (R15).
+- `.speak` (`exercises/Speak.tsx`): the 🔊 pronunciation button (R16), a round glass pill with its S badge; gualda glow on hover. Beside the word in `.word-row`, or above the feedback after an answer.
 
 ## Keyboard (R15)
 
@@ -70,6 +71,7 @@ Learning runs on the keyboard alone, without choosing anything by mouse (user, 2
 
 - **Answers:** 1–4 pick an answer. Enter goes on at once after any answer; a right one also moves on by itself after 0.8 s.
 - **Learn cards:** Space flips, Enter means "Запомнил".
+- **Pronunciation:** S says the Spanish when the 🔊 button is on screen (R16).
 - **Match:** 1–5 pick on the left, then 1–5 pick its pair on the right. The badges sit on the column that takes the next key, Esc drops a pick, and Enter goes on when the round is done.
 - **Summary:** Enter starts another session.
 - **Modes and topics:** [ and ] switch the mode. T opens the topic picker, where digits toggle topics, A selects all or none, Enter confirms and Esc closes. The sheet takes focus when it opens, and nothing behind it reacts to keys.
