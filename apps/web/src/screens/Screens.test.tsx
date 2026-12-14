@@ -1,0 +1,57 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { RELEASES_URL } from '../platform.ts';
+import { fakeApi, fakePlatform, renderWith } from '../testing/fakes.tsx';
+import { Settings } from './Settings.tsx';
+import { Stats } from './Stats.tsx';
+
+describe('Stats (R8)', () => {
+  it('shows totals and a bar per topic', async () => {
+    const c = { total: 4, new: 1, learning: 1, known: 2, due: 1, struggling: 1 };
+    renderWith(
+      <Stats />,
+      fakeApi({
+        stats: vi.fn(() =>
+          Promise.resolve({
+            topics: [{ id: 1, title: 'Saludos', ...c }],
+            total: c,
+            today: { answers: 7, correct: 5 },
+            accuracy: 0.756,
+          }),
+        ),
+      }),
+    );
+    expect(await screen.findByText('Saludos')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByText('76%')).toBeInTheDocument();
+    expect(screen.getByText('трудные 1')).toBeInTheDocument();
+    expect(screen.getByText('выучено из 4')).toBeInTheDocument();
+  });
+
+  it('handles no data and errors', async () => {
+    renderWith(<Stats />);
+    expect(await screen.findByText('Пока нет тем.')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
+  it('reports a failed load', async () => {
+    renderWith(<Stats />, fakeApi({ stats: vi.fn(() => Promise.reject(new Error('x'))) }));
+    expect(await screen.findByText(/Не удалось загрузить прогресс/)).toBeInTheDocument();
+  });
+});
+
+describe('Settings (R12)', () => {
+  it('offers the upgrade only in the Android app', () => {
+    const platform = fakePlatform({ native: true });
+    renderWith(<Settings />, fakeApi(), platform);
+    expect(screen.getByText('42')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить приложение' }));
+    expect(platform.open).toHaveBeenCalledWith(RELEASES_URL);
+  });
+
+  it('says the web is always current', () => {
+    renderWith(<Settings />);
+    expect(screen.queryByRole('button', { name: 'Обновить приложение' })).not.toBeInTheDocument();
+    expect(screen.getByText('Веб-версия всегда последняя.')).toBeInTheDocument();
+  });
+});

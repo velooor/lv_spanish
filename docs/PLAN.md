@@ -32,11 +32,11 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 4 — Web (`apps/web`)
 
-- [~] Theme, layout, nav, flag favicon [R9, R10] — 2026-12-14 built; screenshot fixes (bottom nav, flip card, topic rows) applied, re-check pending
-- [~] Train: all modes with animations, topic picker [R5, R6] — 2026-12-14 built and tried on the local preview; **web component tests still missing** (coverage gate)
-- [~] Stats [R8] — 2026-12-14 built
-- [~] Admin: topics, import with preview, prompts with copy buttons, manual word [R1–R4] — 2026-12-14 built
-- [~] Settings with version and Android-only Upgrade [R12] — 2026-12-14 built
+- [x] Theme, layout, nav, flag favicon [R9, R10] — 2026-12-14 checked in screenshots (phone and desktop)
+- [x] Train: all modes with animations, topic picker [R5, R6] — 2026-12-14 tried on the local preview; component tests
+- [x] Stats [R8] — 2026-12-14
+- [x] Admin: topics, import with preview, prompts with copy buttons, manual word [R1–R4] — 2026-12-14
+- [x] Settings with version and Android-only Upgrade [R12] — 2026-12-14
 
 ## Phase 5 — Android (Capacitor)
 
