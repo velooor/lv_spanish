@@ -11,7 +11,7 @@ Things that need the user's decision or action. Claude logs them here instead of
 The automerge workflow (`.github/workflows/automerge.yml`) is in place and matches lv_banking's, but GitHub still lacks what it needs. Claude can't do these steps: the merge guard (user's rule, 2026-12-13) blocks it from handling that label.
 
 1. ~~Create the label~~ — done by the user, 2026-12-14 (`automerge`, green `2EA043`, as in lv_banking).
-2. A fine-grained token for this repository only (Contents, Pull requests and Workflows read/write, Actions read), then `! gh secret set AUTOMERGE_TOKEN -R velooor/lv_spanish`.
+2. ~~`AUTOMERGE_TOKEN`~~ — set by the user, 2026-12-14. Automerge works: add the `automerge` label to a PR and it merges once CI passes on its latest commit.
 3. Optional: `! gh secret set ANTHROPIC_API_KEY -R velooor/lv_spanish` turns on the AI review (until then it passes without reviewing).
 
 ### Q5. Android signing key (asked 2026-12-14)
