@@ -10,7 +10,8 @@ Dark only (R9). **Night in Spain**, built on lv_banking's main design points, wh
 
 - **The background** (user, 2026-12-14), the same on web and Android:
   - the user's photo of a waving Spanish flag with the coat of arms (`public/bg-flag.avif`, 1600 × 933, 48 KB), covering the page and cropped around the coat of arms on phones (`12% center`);
-  - part of a big ring of EU stars (`public/bg-stars.svg`, centred on the right edge, so its left half sweeps across any screen);
+  - EU blue (`#003399`) on the right, fading into the flag towards the left (transparent at 25 % of the width, full blue from 85 %; user, 2026-12-14);
+  - part of a big ring of EU stars, over the blue (`public/bg-stars.svg`, 100vmax wide, centred 10vmax beyond the right edge, so its left arc sits in the blue; moved right on the user's request, 2026-12-14);
   - a dark filter on top (`#070a12` at 86 %).
   - It is a fixed layer (`body::before`), so it stays still while the page scrolls.
 - **One glass hero per screen.** On Train it is the exercise card, where the Spanish word is the boldest thing in the app. On Progress it is the "words known" number. Everything else is quiet: hairline-separated lists, not boxed cards.

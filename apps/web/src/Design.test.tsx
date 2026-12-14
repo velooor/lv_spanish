@@ -76,9 +76,9 @@ describe('background (DESIGN.md, user 2026-12-14)', () => {
     expect(layer.indexOf('rgb(7 10 18 / 0.86)')).toBeLessThan(
       layer.indexOf("url('/bg-stars.svg')"),
     );
-    expect(layer.indexOf("url('/bg-stars.svg')")).toBeLessThan(
-      layer.indexOf("url('/bg-flag.avif')"),
-    );
+    // Top first: dark filter, stars, EU blue fading to the left, the flag photo.
+    expect(layer.indexOf("url('/bg-stars.svg')")).toBeLessThan(layer.indexOf('#003399'));
+    expect(layer.indexOf('#003399')).toBeLessThan(layer.indexOf("url('/bg-flag.avif')"));
     expect(stars.match(/<polygon/g)).toHaveLength(12);
   });
 });
