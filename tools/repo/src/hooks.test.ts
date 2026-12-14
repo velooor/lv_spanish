@@ -267,6 +267,10 @@ describe('realStopDeps.newest (2026-12-14)', () => {
     utimesSync(join(root, 'apps', 'code.ts'), old, old);
     const deps = realStopDeps(root, join(root, 'stamp'));
     expect(deps.newest('apps')).toBe(old.getTime());
+    // cap sync rewrites these tracked files on every push, with the same content.
+    writeFileSync(join(root, 'apps', 'capacitor.build.gradle'), '// generated');
+    writeFileSync(join(root, 'apps', 'capacitor.settings.gradle'), '// generated');
+    expect(deps.newest('apps')).toBe(old.getTime());
     rmSync(root, { recursive: true, force: true });
   });
 });
