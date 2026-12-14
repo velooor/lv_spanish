@@ -28,7 +28,8 @@ jobs:
     concurrency:
       group: ci-check-${{ github.ref }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","check"]'), inputs.job)
+    # Every other job needs check, so picking any of them by hand runs it too.
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","check","e2e","android","ai-review"]'), inputs.job)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -129,7 +130,8 @@ jobs:
       group: ci-ai-review-${{ github.ref }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     # Once per pull request commit; the merge to main was already reviewed in its PR. By hand,
-    # it reviews the branch against main.
+    # it reviews the branch against main. After check, so a red build isn't reviewed (and paid for).
+    needs: check
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","ai-review"]'), inputs.job))
     runs-on: ubuntu-latest
     timeout-minutes: 30

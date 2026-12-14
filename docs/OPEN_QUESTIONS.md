@@ -14,10 +14,6 @@ The automerge workflow (`.github/workflows/automerge.yml`) is in place and match
 2. ~~`AUTOMERGE_TOKEN`~~ — set by the user, 2026-12-14. Automerge works: add the `automerge` label to a PR and it merges once CI passes on its latest commit.
 3. Optional: `! gh secret set ANTHROPIC_API_KEY -R velooor/lv_spanish` turns on the AI review (until then it passes without reviewing).
 
-### Q5. Android signing key (asked 2026-12-14)
-
-APK upgrades install over the old app only if every release is signed with the same key. Claude can generate a keystore and store it as secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) with `gh secret set`, on your OK. Keep a backup of the keystore file somewhere safe outside the repo (losing it means uninstalling the app once). Until then the release job skips and PRs build a debug APK.
-
 ### Q7. Admin page open on the internet (FYI, asked 2026-12-14)
 
 The repository is public and the admin page has no login (R11), so anyone who finds the URL could edit the words. No work is planned (no-security rule); say if you want even a simple shared secret.
@@ -31,6 +27,10 @@ Which student's book and topic come first? An example of your homework helps tun
 The Android SDK is not installed on this Mac, so APKs are built in CI only; install Android Studio to run the app locally.
 
 ## Resolved
+
+### Q5. Android signing key — 2026-12-14
+
+On the user's OK, Claude generated the release key and set the four `ANDROID_KEYSTORE_*` / `ANDROID_KEY_*` secrets. The only copy outside GitHub is on this Mac: `~/Documents/keys/lv_spanish-release.jks` (alias `lvspanish`), with its password in `~/Documents/keys/lv_spanish-release.txt` (both mode 600, never in the repo). Back both up (e.g. a password manager): losing them means uninstalling the app once to change keys. The secrets were set at 15:38, after the first merge's `android` job had started, so the **first signed release comes with the next merge**.
 
 ### Q4. Cloudflare account for deploys — 2026-12-14
 

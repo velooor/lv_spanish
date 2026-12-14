@@ -19,7 +19,8 @@ describe('CI pipeline', () => {
 
   it('can run any job by hand', () => {
     expect(on).toContain('options: [all, check, e2e, android, ai-review]');
-    expect(job('check')).toContain('["all","check"]');
+    // Picking a job that needs check runs check too.
+    expect(job('check')).toContain('["all","check","e2e","android","ai-review"]');
     expect(job('e2e')).toContain('["all","e2e"]');
     expect(job('android')).toContain('["all","android"]');
     expect(job('ai-review')).toContain('"all","ai-review"');
@@ -42,6 +43,7 @@ describe('CI pipeline', () => {
   it('runs the AI review on pull requests, with full history and a kept report', () => {
     const review = job('ai-review');
     expect(review).toContain("if: github.event_name == 'pull_request'");
+    expect(review).toContain('needs: check');
     expect(review).toContain('fetch-depth: 0');
     expect(review).toContain('node tools/repo/src/aiReview.ts');
     expect(review).toContain('path: ai-review.md');

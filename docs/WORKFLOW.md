@@ -122,10 +122,10 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 ## 10. CI/CD (`.github/workflows/ci.yml`, pinned by `tools/repo/src/ci.test.ts`)
 
 - **Every pull request and every push to `main` runs the pipeline** (feature-branch pushes are checked through their PR, so a commit is not checked twice). A newer push cancels the older run's jobs, job by job, never on `main`.
-- **Running a job by hand:** Actions → CI → **Run workflow**, pick the branch and a job (`all` runs every job).
+- **Running a job by hand:** Actions → CI → **Run workflow**, pick the branch and a job (`all` runs every job). `check` runs with any job that needs it (e2e, android, ai-review).
 - **Cheapest first:**
   1. `check`: format, lint, typecheck and tests with coverage gates, then the build. Coverage is uploaded `if: always()` and kept for 14 days.
-  2. `ai-review`: pull requests only, so each change is reviewed once.
+  2. `ai-review` (after `check`): pull requests only, so each change is reviewed once, and a red build is never reviewed. It does nothing until the `ANTHROPIC_API_KEY` secret exists (not wanted for now, user 2026-12-14).
   3. `e2e` (after `check`): builds the web app and runs the Playwright smoke test (`apps/web/e2e/`) against a real local Worker with a fresh D1 on port 8790.
   4. `android` (after `check`): `vite build` + `cap sync`, then a **signed release APK** when the `ANDROID_KEYSTORE_*` secrets exist (Q5), otherwise a debug APK. The APK is kept as the `apk` artifact for 14 days (try a PR's build from there). Version `1.<run number>`.
   5. **On every push to `main`** (a merge; user's rule, 2026-12-14): `deploy` (after `check` + `e2e`) applies D1 migrations and deploys the Worker with the web build, when the Cloudflare secrets exist (Q4); `release` (after `android` + `deploy`) publishes the signed APK as GitHub Release `v1.<run number>`, marked latest, which the app's Upgrade button opens (R12). Unsigned builds are not released.
