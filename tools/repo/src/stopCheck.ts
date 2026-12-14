@@ -90,7 +90,7 @@ const buildProblems = (d: StopDeps, builds = BUILDS): string[] =>
   });
 
 /** Starts the preview unless it already answers; returns the line for the user. */
-const ensurePreview = (d: StopDeps): string => {
+export const ensurePreview = (d: Pick<StopDeps, 'run' | 'start'>): string => {
   const up = d.run('curl', ['-sf', '-o', '/dev/null', `${PREVIEW_URL}/api/topics`], 5_000);
   if (up.status === 0) return `Local preview (up to date): ${PREVIEW_URL}`;
   d.start('npm', ['run', 'preview']);

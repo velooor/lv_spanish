@@ -53,6 +53,19 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/push-preview.ts\"",
+            "timeout": 180,
+            "statusMessage": "After push: rebuild and keep the local preview up"
+          }
+        ]
+      }
     ]
   }
 }

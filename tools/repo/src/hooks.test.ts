@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isMergeAction, mergeGuardOutput } from './mergeGuard.ts';
 import { rememberOutput, REMINDER } from './remember.ts';
+import { isPush, pushPreview } from './pushPreview.ts';
 import { stopCheck, type Run, type StopDeps } from './stopCheck.ts';
 
 describe('remember hook', () => {
@@ -184,5 +185,58 @@ describe('merge guard hook (only the user sets automerge, 2026-12-13)', () => {
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
     expect(mergeGuardOutput('{"tool_input":{"command":"ls"}}')).toBe('');
     expect(mergeGuardOutput('not json')).toBe('');
+  });
+});
+
+describe('push-preview hook (user rule, 2026-12-14)', () => {
+  const deps = (results: Record<string, Run> = {}) => {
+    const calls: string[] = [];
+    const started: string[] = [];
+    const d = {
+      run: (cmd: string, args: string[]) => {
+        const key = `${cmd} ${args.join(' ')}`;
+        calls.push(key);
+        return results[key] ?? { status: 0, out: '' };
+      },
+      start: (cmd: string, args: string[]) => {
+        started.push(`${cmd} ${args.join(' ')}`);
+      },
+    };
+    return { d, calls, started };
+  };
+  const input = (command: string) => JSON.stringify({ tool_input: { command } });
+  const probe = 'curl -sf -o /dev/null http://localhost:8788/api/topics';
+
+  it('recognises real pushes only', () => {
+    expect(isPush('git push -q -u origin feat/x')).toBe(true);
+    expect(isPush('git add -A && git commit -m x && git push')).toBe(true);
+    expect(isPush('cd repo; git push origin HEAD')).toBe(true);
+    expect(isPush('git commit -m "then git push"')).toBe(false);
+    expect(isPush("echo 'git push'")).toBe(false);
+    expect(isPush("cat <<'EOF'\ngit push\nEOF")).toBe(false);
+    expect(isPush('git pushx')).toBe(false);
+  });
+
+  it('rebuilds after a push and starts the preview when it is down', () => {
+    const w = deps({ [probe]: { status: 7, out: '' } });
+    const out = JSON.parse(pushPreview(input('git push -q'), w.d)) as { systemMessage: string };
+    expect(w.calls[0]).toBe('npm run build --workspace @lvs/web');
+    expect(w.started).toEqual(['npm run preview']);
+    expect(out.systemMessage).toContain('Local preview starting: http://localhost:8788');
+  });
+
+  it('reports an up-to-date preview, a failed build, and stays silent otherwise', () => {
+    const up = deps();
+    expect(pushPreview(input('git push'), up.d)).toContain('Local preview (up to date)');
+    expect(up.started).toEqual([]);
+    const broken = deps({
+      'npm run build --workspace @lvs/web': { status: 1, out: 'vite: error' },
+    });
+    expect(pushPreview(input('git push'), broken.d)).toContain(
+      'web build for the local preview failed',
+    );
+    expect(broken.calls).not.toContain(probe);
+    expect(pushPreview(input('git status'), up.d)).toBe('');
+    expect(pushPreview('not json', up.d)).toBe('');
   });
 });

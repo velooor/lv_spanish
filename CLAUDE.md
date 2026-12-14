@@ -30,6 +30,7 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian): an admin page loa
 ## Enforced automatically
 
 - `UserPromptSubmit` hook `.claude/hooks/remember.ts`: the "remember" reminder.
+- `PostToolUse` hook `.claude/hooks/push-preview.ts`: after every `git push`, rebuilds the web app and keeps the local preview on <http://localhost:8788> up; tell the user the URL (user's rule, 2026-12-14).
 - `PreToolUse` hook `.claude/hooks/merge-guard.ts`: blocks Claude from labelling `automerge` or merging, even on request; only the user does.
 - `Stop` hook `.claude/hooks/stop-check.ts`, when code changed:
   - runs the tests;

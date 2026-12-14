@@ -106,7 +106,7 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 - **One open pull request at a time**, unless the user says otherwise: new work goes onto the open one.
 - **Before every push, check the pull request is still open** (`gh pr view N --json state`). If it was merged, branch fresh from `origin/main` and open a new one; never push onto a merged branch.
 - **Deploying: CI does it on every merge to `main`** (production Worker + D1 migrations, and a new APK release) (user's rule, 2026-12-14). Claude never deploys by hand and never merges, so production changes only when the user merges.
-- **Showing finished work: the local preview.** `npm run preview` builds the web app and serves app + API with a local D1 at <http://localhost:8788>; the Stop hook (re)starts it when app code changed and checks passed, and prints the URL. Android: `cd apps/web && npx cap sync android && npx cap open android` (needs Android Studio; Q-list in `OPEN_QUESTIONS.md`).
+- **Showing finished work: the local preview, refreshed on every push** by the `push-preview.ts` hook (§11) and when work is ready by the Stop hook. `npm run preview` builds the web app and serves app + API with a local D1 at <http://localhost:8788>; the Stop hook (re)starts it when app code changed and checks passed, and prints the URL. Android: `cd apps/web && npx cap sync android && npx cap open android` (needs Android Studio; Q-list in `OPEN_QUESTIONS.md`).
 - **After every push, watch it:** run `node tools/repo/src/ci.ts --wait` with `run_in_background`, so waiting costs no tokens: never poll, loop on `sleep` or re-run it while it runs; its completion notice wakes the session. If a job is red, read `--log <job>`, fix, push and watch again until it's green. **The watcher always runs in the background** (never block the session on it), and when its completion notice arrives Claude reports the result per job without being asked (user's rule, 2026-12-14). Never ask the user to paste logs.
 - **"I like it, push"** (or "ship it") means push when ready: heavy checks green, nothing untracked that belongs to the change, a commit message saying what changed and why, then `git push`. Never push red. **"Push now"** means push at once; the pipeline is the check.
 
@@ -141,6 +141,7 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 ## 11. Hooks (`.claude/hooks/` + `.claude/settings.json`)
 
 - `merge-guard.ts` (`PreToolUse`, Bash): denies merging and `automerge` labelling (logic `mergeGuard.ts`; it ignores quoted text and here-documents, so a commit message or doc edit that only mentions them passes).
+- `push-preview.ts` (`PostToolUse`, Bash): after a real `git push` (not text that mentions it), runs `npm run build -w @lvs/web`, then makes sure <http://localhost:8788> answers (starts `npm run preview` detached if not) and prints the URL, which Claude passes on to the user. Logic `pushPreview.ts` (user's rule, 2026-12-14: every push is checkable on localhost).
 - `remember.ts` (`UserPromptSubmit`): adds the §2 reminder when the prompt says remember, from now on or never again.
 - `stop-check.ts` (`Stop`): acts only when code changed since the last check (`.claude/hooks/.last-check`, gitignored). It:
   1. Runs `npm test`.
