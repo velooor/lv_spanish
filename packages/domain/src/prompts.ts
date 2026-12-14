@@ -14,10 +14,14 @@ export const DEFAULT_PROMPTS: Record<Kind, string> = {
   words: `${COMMON}
 
 Task: extract the vocabulary of this topic that an A1 learner needs.
-- One item per word or fixed phrase; nouns with their article ("el libro", "la mesa").
+- One item per word or fixed phrase.
+- EVERY noun MUST start with its definite article: "el libro", "la mesa", "los padres", "las gafas".
+  Never a bare noun ("libro" is wrong). A noun for both genders gets both: "el/la estudiante".
+  Watch the exceptions: "el agua", "el día", "la mano", "el problema".
+  Verbs, adjectives, adverbs and phrases have no article.
 - "ru": the most common Russian translation; several meanings separated by ", ".
 - "note" only when useful: irregular plural, gender trap, a very short example.
-- No duplicates. 15–40 items.`,
+- No duplicates: each Spanish word appears once (put several meanings in one "ru"). 15–40 items.`,
   grammar: `${COMMON}
 
 Task: write fill-the-gap exercises for the grammar of this topic.
@@ -33,6 +37,25 @@ Task: list the irregular verbs of this topic with their full conjugation.
 - "forms" holds all six persons: yo, tu (tú), el (él/ella/usted), nosotros, vosotros, ellos (ellos/ellas/ustedes).
 - For "perfecto" write the full form ("he tenido").
 - "ru": the Russian infinitive.`,
+};
+
+/**
+ * Earlier defaults, by kind. A stored prompt still equal to one of them was never edited by the
+ * learner, so it is upgraded to the current default (an edited prompt is kept).
+ */
+export const PREVIOUS_PROMPTS: Record<Kind, readonly string[]> = {
+  // Before 2026-12-14: nouns' articles and duplicates were only asked for in passing.
+  words: [
+    `${COMMON}
+
+Task: extract the vocabulary of this topic that an A1 learner needs.
+- One item per word or fixed phrase; nouns with their article ("el libro", "la mesa").
+- "ru": the most common Russian translation; several meanings separated by ", ".
+- "note" only when useful: irregular plural, gender trap, a very short example.
+- No duplicates. 15–40 items.`,
+  ],
+  grammar: [],
+  verbs: [],
 };
 
 /** What the "copy prompt + schema" button copies. */

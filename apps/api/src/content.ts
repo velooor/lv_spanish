@@ -1,5 +1,6 @@
 /** Topics, words, imports, prompts and schemas (R1–R4; docs/API.md). */
 import {
+  dupKey,
   type GrammarItem,
   importFileSchema,
   itemLabel,
@@ -10,6 +11,7 @@ import {
   type VerbItem,
   type WordItem,
   PERSONS,
+  PREVIOUS_PROMPTS,
   toIssues,
 } from '@lvs/domain';
 import { HttpError } from './errors.ts';
@@ -93,12 +95,19 @@ export const listWords = (db: Q, topic?: string) => {
   );
 };
 
+/** Whether the bank already has this word, ignoring case and extra spaces (domain `dupKey`). */
+const wordExists = async (db: Q, es: string, ru: string, except?: number): Promise<boolean> => {
+  const key = dupKey(es, ru);
+  const rows = await db.all<{ id: number; es: string; ru: string }>('SELECT id, es, ru FROM words');
+  return rows.some((r) => r.id !== except && dupKey(r.es, r.ru) === key);
+};
+
 export const createWord = async (
   db: Q,
   w: { es: string; ru: string; note?: string | undefined; topicId?: number | null | undefined },
 ): Promise<WordRow> => {
   if (w.topicId != null) await getTopic(db, w.topicId);
-  if (await db.first('SELECT id FROM words WHERE es = ? AND ru = ?', w.es, w.ru))
+  if (await wordExists(db, w.es, w.ru))
     throw new HttpError(409, `"${w.es} — ${w.ru}" is already in the bank`);
   const { last_row_id } = await db.run(
     'INSERT INTO words (es, ru, note, topic_id) VALUES (?, ?, ?, ?)',
@@ -120,7 +129,7 @@ export const updateWord = async (
   if (!(await db.first('SELECT id FROM words WHERE id = ?', id)))
     throw new HttpError(404, `Word ${String(id)} not found`);
   if (w.topicId !== null) await getTopic(db, w.topicId);
-  if (await db.first('SELECT id FROM words WHERE es = ? AND ru = ? AND id != ?', w.es, w.ru, id))
+  if (await wordExists(db, w.es, w.ru, id))
     throw new HttpError(409, `"${w.es} — ${w.ru}" is already in the bank`);
   await db.run(
     'UPDATE words SET es = ?, ru = ?, note = ?, topic_id = ? WHERE id = ?',
@@ -147,13 +156,14 @@ type AnyItem = WordItem | GrammarItem | VerbItem;
 const IMPORTS: Record<
   Kind,
   {
-    exists: string;
+    /** The key fields of every stored item, in the order of `key`. */
+    stored: string;
     key: (i: AnyItem) => string[];
     insert: (db: Q, i: AnyItem, topic: number) => D1Statement;
   }
 > = {
   words: {
-    exists: 'SELECT 1 FROM words WHERE es = ? AND ru = ?',
+    stored: 'SELECT es AS a, ru AS b FROM words',
     key: (i) => [(i as WordItem).es, (i as WordItem).ru],
     insert: (db, i, t) => {
       const w = i as WordItem;
@@ -167,7 +177,7 @@ const IMPORTS: Record<
     },
   },
   grammar: {
-    exists: 'SELECT 1 FROM grammar_items WHERE sentence = ? AND answer = ?',
+    stored: 'SELECT sentence AS a, answer AS b FROM grammar_items',
     key: (i) => [(i as GrammarItem).sentence, (i as GrammarItem).answer],
     insert: (db, i, t) => {
       const g = i as GrammarItem;
@@ -183,7 +193,7 @@ const IMPORTS: Record<
     },
   },
   verbs: {
-    exists: 'SELECT 1 FROM verbs WHERE infinitive = ? AND tense = ?',
+    stored: 'SELECT infinitive AS a, tense AS b FROM verbs',
     key: (i) => [(i as VerbItem).infinitive, (i as VerbItem).tense],
     insert: (db, i, t) => {
       const v = i as VerbItem;
@@ -216,14 +226,15 @@ export const importItems = async (
   if (!parsed.success)
     throw new HttpError(400, 'The JSON does not match the schema', toIssues(parsed.error));
   const spec = IMPORTS[kind];
-  const seen = new Set<string>();
+  // Already in the bank or repeated in the paste, ignoring case and extra spaces (domain dupKey).
+  const seen = new Set(
+    (await db.all<{ a: string; b: string }>(spec.stored)).map((r) => dupKey(r.a, r.b)),
+  );
   const fresh: AnyItem[] = [];
   const duplicates: string[] = [];
   for (const item of parsed.data.items as AnyItem[]) {
-    const key = spec.key(item);
-    const k = key.join('\u0000');
-    if (seen.has(k) || (await db.first(spec.exists, ...key)))
-      duplicates.push(itemLabel(kind, item));
+    const k = dupKey(...spec.key(item));
+    if (seen.has(k)) duplicates.push(itemLabel(kind, item));
     else fresh.push(item);
     seen.add(k);
   }
@@ -233,12 +244,23 @@ export const importItems = async (
 
 export const isKind = (s: string): s is Kind => (KINDS as readonly string[]).includes(s);
 
-/** Missing prompts are seeded from the domain defaults; learner edits are kept. */
+/**
+ * Missing prompts are seeded from the domain defaults, and an untouched earlier default is upgraded
+ * to the current one; learner edits are kept.
+ */
 export const listPrompts = async (db: Q) => {
   await db.batch(
-    KINDS.map((k) =>
+    KINDS.flatMap((k) => [
       db.stmt('INSERT OR IGNORE INTO prompts (kind, text) VALUES (?, ?)', k, DEFAULT_PROMPTS[k]),
-    ),
+      ...PREVIOUS_PROMPTS[k].map((old) =>
+        db.stmt(
+          "UPDATE prompts SET text = ?, updated_at = datetime('now') WHERE kind = ? AND text = ?",
+          DEFAULT_PROMPTS[k],
+          k,
+          old,
+        ),
+      ),
+    ]),
   );
   return db.all<{ kind: Kind; text: string; updatedAt: string }>(
     'SELECT kind, text, updated_at AS updatedAt FROM prompts ORDER BY kind',

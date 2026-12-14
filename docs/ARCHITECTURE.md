@@ -19,16 +19,16 @@ Android APK (WebView, API = production URL)   packages/domain (pure: schemas, SR
 
 ## Database (D1, `apps/api/migrations/*.sql`)
 
-| Table           | Columns (key first)                                                                                                                             |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `topics`        | `id`, `title`, `position`, `created_at`                                                                                                         |
-| `words`         | `id`, `es`, `ru`, `note`, `topic_id` (nullable; deleting the topic sets it null), `created_at`; unique `(es, ru)`                               |
-| `grammar_items` | `id`, `topic_id`, `sentence` (one `___`), `answer`, `options` (JSON array of wrong options), `hint`, `explanation`; unique `(sentence, answer)` |
-| `verbs`         | `id`, `topic_id`, `infinitive`, `ru`, `tense`, `forms` (JSON array of 6: yo … ellos); unique `(infinitive, tense)`                              |
-| `progress`      | `(kind, item_id, direction)`, `box`, `due_on` (`YYYY-MM-DD`), `lapses`, `correct`, `wrong`, `last_seen`                                         |
-| `answers`       | `id`, `kind`, `item_id`, `direction`, `correct`, `answered_on` — a log for "answers today" and accuracy                                         |
-| `prompts`       | `kind` (`words`/`grammar`/`verbs`), `text`, `updated_at` — seeded once from the domain defaults, then edited by the learner                     |
-| `schemas`       | `kind`, `json` — written from the domain schema whenever it differs (on read), so the stored copy never disagrees with the code                 |
+| Table           | Columns (key first)                                                                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `topics`        | `id`, `title`, `position`, `created_at`                                                                                                                                                                          |
+| `words`         | `id`, `es`, `ru`, `note`, `topic_id` (nullable; deleting the topic sets it null), `created_at`; unique `(es, ru)`, and the API also refuses a copy differing only in letter case or spaces (domain `dupKey`, R2) |
+| `grammar_items` | `id`, `topic_id`, `sentence` (one `___`), `answer`, `options` (JSON array of wrong options), `hint`, `explanation`; unique `(sentence, answer)`                                                                  |
+| `verbs`         | `id`, `topic_id`, `infinitive`, `ru`, `tense`, `forms` (JSON array of 6: yo … ellos); unique `(infinitive, tense)`                                                                                               |
+| `progress`      | `(kind, item_id, direction)`, `box`, `due_on` (`YYYY-MM-DD`), `lapses`, `correct`, `wrong`, `last_seen`                                                                                                          |
+| `answers`       | `id`, `kind`, `item_id`, `direction`, `correct`, `answered_on` — a log for "answers today" and accuracy                                                                                                          |
+| `prompts`       | `kind` (`words`/`grammar`/`verbs`), `text`, `updated_at` — seeded once from the domain defaults, then edited by the learner                                                                                      |
+| `schemas`       | `kind`, `json` — written from the domain schema whenever it differs (on read), so the stored copy never disagrees with the code                                                                                  |
 
 `direction`: words `es-ru` / `ru-es`; grammar `gap`; verbs `p0`…`p5` (the person). A row in `progress` exists once an item was answered; no row means **new**.
 
@@ -55,7 +55,7 @@ Pure functions in `packages/domain/src/srs.ts` (R7):
 
 ## Seeding
 
-On `GET /api/prompts` and `GET /api/schemas` the Worker inserts missing prompts (defaults in `packages/domain/src/prompts.ts`) and rewrites a stored schema that differs from the code's. No seed migration, no manual step.
+On `GET /api/prompts` and `GET /api/schemas` the Worker inserts missing prompts (defaults in `packages/domain/src/prompts.ts`), upgrades a stored prompt still equal to an earlier default (`PREVIOUS_PROMPTS`; an edited prompt is kept) and rewrites a stored schema that differs from the code's. No seed migration, no manual step.
 
 ## Build and run
 

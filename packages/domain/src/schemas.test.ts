@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PROMPTS, promptWithSchema } from './prompts.ts';
+import { DEFAULT_PROMPTS, PREVIOUS_PROMPTS, promptWithSchema } from './prompts.ts';
 import {
   answersBodySchema,
   itemLabel,
@@ -68,6 +68,12 @@ describe('JSON Schema and prompts', () => {
       expect(s.properties.items).toBeDefined();
     }
     expect(jsonSchemaFor('verbs')).toContain('"vosotros"');
+  });
+
+  it('asks for the article on every noun and no repeated words (user, 2026-12-14)', () => {
+    expect(DEFAULT_PROMPTS.words).toContain('EVERY noun MUST start with its definite article');
+    expect(DEFAULT_PROMPTS.words).toContain('each Spanish word appears once');
+    expect(PREVIOUS_PROMPTS.words).not.toContain(DEFAULT_PROMPTS.words);
   });
 
   it('joins a prompt with its schema', () => {
