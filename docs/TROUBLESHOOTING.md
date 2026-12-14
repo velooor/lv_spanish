@@ -20,6 +20,9 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Tooling, lint and TypeScript
 
+- **The Stop hook says "Code changed but docs/ did not … no test did" although `git status` is clean.** · It took the newest file under `apps/` as a code change, and a local Android build or Android Studio writes git-ignored files there (`dist-android/`, `local.properties`, Gradle and Capacitor sync output). · `realStopDeps.newest` now skips every path git ignores (`gitIgnored`, one `git ls-files --ignored` per run). · 2026-12-14
+- **A file needed by every clone is missing from git** (`apps/web/.env.android`). · The `.env.*` rule carried over from lv_banking ignores it. · Unignored by name in `.gitignore` (a public URL, no secret); check new dotfiles with `git check-ignore -v <file>`. · 2026-12-14
+
 - **A test file "passes" in a filtered summary but the pre-push hook refuses the push** (`FAIL src/config.test.ts`, `SyntaxError: Expected double-quoted property name`). · Prettier writes trailing commas into `.jsonc`, which `JSON.parse` rejects, so the file failed to load; grepping only the `Tests` line hid the `FAIL` line. · Strip trailing commas before parsing (`apps/api/src/config.test.ts`); when filtering vitest output, keep `Test Files` and `FAIL` lines. · 2026-12-14
 
 - **`npx cap …` fails: "The Capacitor CLI requires NodeJS >=24.0.0".** · Capacitor 9 needs Node 24; the repo runs Node 22 (`.nvmrc`). · Stay on Capacitor 8 (`^8.7.1`) until the repo moves to Node 24. · 2026-12-14

@@ -12,6 +12,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] **User** (Q4): Cloudflare login and secrets; D1 `lv_spanish` created, `API_BASE` set — 2026-12-14; `apps/api/src/config.test.ts` pins the Worker and D1 names apart from lv_banking
 - [x] **User** (Q2): `automerge` label and `AUTOMERGE_TOKEN` — 2026-12-14
 - [x] APK signing key generated and stored as secrets on the user's OK (Q5) — 2026-12-14
+- [x] Stop hook ignores git-ignored files (no false "code changed" after Android builds); `.env.android` committed — 2026-12-14
 - [x] Push hook also builds and syncs the Android project for Android Studio; Android builds into `dist-android` (user's rule) — 2026-12-14
 - [x] PR #1 merged by automerge — 2026-12-14; its **deploy failed** (malformed `CLOUDFLARE_API_TOKEN`, TROUBLESHOOTING), the user resets the token and the next merge deploys
 - [ ] **User** (Q2, optional): `ANTHROPIC_API_KEY` for the AI review (not wanted for now, 2026-12-14); the job runs after `check`

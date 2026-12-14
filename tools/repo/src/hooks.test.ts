@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { isMergeAction, mergeGuardOutput } from './mergeGuard.ts';
 import { rememberOutput, REMINDER } from './remember.ts';
 import { isPush, pushPreview } from './pushPreview.ts';
-import { stopCheck, type Run, type StopDeps } from './stopCheck.ts';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { realStopDeps, stopCheck, type Run, type StopDeps } from './stopCheck.ts';
 
 describe('remember hook', () => {
   it('adds the reminder only for remember-style prompts', () => {
@@ -247,5 +251,22 @@ describe('push-preview hook (user rule, 2026-12-14)', () => {
     expect(failed.systemMessage).toContain('The Android build failed:\ncap: error');
     expect(pushPreview(input('git status'), up.d)).toBe('');
     expect(pushPreview('not json', up.d)).toBe('');
+  });
+});
+
+describe('realStopDeps.newest (2026-12-14)', () => {
+  it('ignores what git ignores, so a local Android build is not "code changed"', () => {
+    const root = mkdtempSync(join(tmpdir(), 'stopcheck-'));
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    mkdirSync(join(root, 'apps', 'gen'), { recursive: true });
+    writeFileSync(join(root, '.gitignore'), 'apps/gen/\nlocal.properties\n');
+    writeFileSync(join(root, 'apps', 'code.ts'), 'x');
+    writeFileSync(join(root, 'apps', 'gen', 'out.js'), 'y');
+    writeFileSync(join(root, 'apps', 'local.properties'), 'z');
+    const old = new Date('2026-01-01T00:00:00Z');
+    utimesSync(join(root, 'apps', 'code.ts'), old, old);
+    const deps = realStopDeps(root, join(root, 'stamp'));
+    expect(deps.newest('apps')).toBe(old.getTime());
+    rmSync(root, { recursive: true, force: true });
   });
 });

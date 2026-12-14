@@ -143,7 +143,7 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 - `merge-guard.ts` (`PreToolUse`, Bash): denies merging and `automerge` labelling (logic `mergeGuard.ts`; it ignores quoted text and here-documents, so a commit message or doc edit that only mentions them passes).
 - `push-preview.ts` (`PostToolUse`, Bash): after a real `git push` (not text that mentions it), runs `npm run build -w @lvs/web`, then makes sure <http://localhost:8788> answers (starts `npm run preview` detached if not) and prints the URL; then runs `npm run android -w @lvs/web` (build into `dist-android` with `.env.android`, `cap sync`), so `apps/web/android` is ready to Run in Android Studio. Claude passes both on to the user. Logic `pushPreview.ts` (user's rules, 2026-12-14: every push is checkable on localhost and on Android).
 - `remember.ts` (`UserPromptSubmit`): adds the §2 reminder when the prompt says remember, from now on or never again.
-- `stop-check.ts` (`Stop`): acts only when code changed since the last check (`.claude/hooks/.last-check`, gitignored). It:
+- `stop-check.ts` (`Stop`): acts only when code changed since the last check (`.claude/hooks/.last-check`, gitignored); files git ignores (build output, Gradle, local env) never count. It:
   1. Runs `npm test`.
   2. Requires `docs/` to have changed.
   3. Requires tests to have changed when source did.
