@@ -8,6 +8,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Git and GitHub
 
+- **The first push of `main` to a new GitHub repo is refused** by `.githooks/pre-push` (`protectMain.ts`). · The hook protects `main` always, including the very first push. · Push the commit to a `bootstrap` branch, create `main` from its SHA with `gh api repos/<owner>/<repo>/git/refs -f ref=refs/heads/main -f sha=<sha>`, set it as default, delete `bootstrap`. Pushing `.github/workflows` also needs the `workflow` scope: `gh auth refresh -h github.com -s workflow`. · 2026-12-14
+
 - **A lefthook pre-push command never runs (`○ no matching push files`).** · Lefthook 2.3 skips pre-push commands when it finds no new pushed files. · Rules that must always run go in the tracked `.githooks/pre-push` before `lefthook run pre-push` (`core.hooksPath=.githooks`, `no_auto_install: true`). Test hooks against a throwaway bare remote in the scratchpad, not `--dry-run` alone. · 2026-12-11
 - **CI can't find a new file that exists locally.** · An unanchored `.gitignore` rule (e.g. `archive/`) also ignored a source folder of the same name. · Root-anchor scratch rules (`/archive/`, `/data/`). Check with `git status --ignored` before pushing new folders. · 2026-12-11
 - **Automerge fails with HTTP 403 or "Could not resolve to a Repository".** · The fine-grained `AUTOMERGE_TOKEN` lacked access (repository not selected, Actions read, or Workflows write when the PR changes `.github/workflows`). · Token on this repository only: Contents, Pull requests and Workflows read/write, Actions read. Runs started by a finished CI use `main`'s copy of `automerge.yml`; re-adding the label runs the pull request's copy. · 2026-12-12
@@ -15,6 +17,9 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 - **`Host key verification failed` when testing the GitHub SSH login through `!`.** · No TTY, so ssh can't ask to accept the key. · `ssh-keyscan -t ed25519 github.com`, compare its fingerprint with GitHub's published one, then append to `~/.ssh/known_hosts`. · 2026-12-11
 
 ## Tooling, lint and TypeScript
+
+- **`wrangler dev` fails with "Address already in use (localhost:8787)"**, or the page shows another app. · lv_banking's local preview uses 8787. · lv_spanish's preview runs on **8788**. · 2026-12-14
+- **A `position: fixed` bottom nav sticks to the top bar.** · `backdrop-filter` (like `transform`) on an ancestor makes it the containing block for fixed children. · No `backdrop-filter` on `.topbar` (`apps/web/src/styles.css`). · 2026-12-14
 
 - **ESLint `max-lines-per-function` warning blocks a commit** (lefthook runs with `--max-warnings 0`). · Functions grow past 60 lines. · Extract sub-components or helpers. Tests, `testing/**` and `test/**` are exempt. · 2026-12-11
 - **ESLint "file was not found by the project service"** for `.claude/hooks/*.ts`. · No `tsconfig.json` covers the folder. · `.claude/hooks/tsconfig.json`, which also runs in the `@lvs/repo-tools` typecheck. · 2026-12-11

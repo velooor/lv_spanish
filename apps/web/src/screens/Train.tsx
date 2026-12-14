@@ -1,0 +1,173 @@
+/** Training (R5, R6): topic chip, mode pills, one exercise at a time, then a summary. */
+import { type Answer, type Mode, MODES, type Session } from '@lvs/domain';
+import { useCallback, useEffect, useState } from 'react';
+import { type Topic, useApi } from '../api.ts';
+import { ExerciseView } from '../exercises/ExerciseView.tsx';
+import { usePlatform } from '../platform.ts';
+import { useToast } from '../toast.tsx';
+import { useAsync } from '../useAsync.ts';
+import { MODE_LABELS, readMode, readTopics, saveMode, saveTopics } from './prefs.ts';
+import { TopicPicker } from './TopicPicker.tsx';
+
+/** Stored topics that still exist; on the very first open, the first topic (R5). */
+export const chosenTopics = (stored: number[] | null, topics: Topic[]): number[] => {
+  const alive = (stored ?? []).filter((id) => topics.some((t) => t.id === id));
+  const first = topics[0];
+  return alive.length > 0 ? alive : first ? [first.id] : [];
+};
+
+export const Train = () => {
+  const api = useApi();
+  const platform = usePlatform();
+  const { data: topics, error } = useAsync(() => api.topics(), []);
+  const [selected, setSelected] = useState<number[] | null>(() => readTopics(platform));
+  const [mode, setMode] = useState<Mode>(() => readMode(platform));
+  const [picking, setPicking] = useState(false);
+
+  if (error) return <p className="error">Не удалось загрузить темы: {error}</p>;
+  if (!topics) return <p className="muted">Загрузка…</p>;
+  if (topics.length === 0)
+    return (
+      <div className="card done-card">
+        <h1>¡Hola!</h1>
+        <p>Пока нет ни одной темы. Добавьте первую тему и слова в разделе «Материалы».</p>
+        <a className="btn" href="#/admin">
+          Открыть материалы
+        </a>
+      </div>
+    );
+  const ids = chosenTopics(selected, topics);
+  const names = topics.filter((t) => ids.includes(t.id)).map((t) => t.title);
+  return (
+    <>
+      <div className="row" style={{ marginBottom: '0.75rem' }}>
+        <button
+          type="button"
+          className="btn ghost small topic-chip"
+          onClick={() => {
+            setPicking(true);
+          }}
+        >
+          {ids.length === topics.length && topics.length > 1 ? 'Все темы' : names.join(', ')} ▾
+        </button>
+      </div>
+      <div className="pills" role="group" aria-label="Режим">
+        {MODES.map((m) => (
+          <button
+            key={m}
+            type="button"
+            className="pill"
+            aria-pressed={mode === m}
+            onClick={() => {
+              setMode(m);
+              saveMode(platform, m);
+            }}
+          >
+            {MODE_LABELS[m]}
+          </button>
+        ))}
+      </div>
+      <SessionView key={`${ids.join(',')}:${mode}`} topics={ids} mode={mode} />
+      {picking && (
+        <TopicPicker
+          topics={topics}
+          selected={ids}
+          onClose={() => {
+            setPicking(false);
+          }}
+          onDone={(next) => {
+            setSelected(next);
+            saveTopics(platform, next);
+            setPicking(false);
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+const SessionView = ({ topics, mode }: { topics: number[]; mode: Mode }) => {
+  const api = useApi();
+  const platform = usePlatform();
+  const toast = useToast();
+  const [round, setRound] = useState(0);
+  const { data: session, error } = useAsync<Session>(
+    () => api.session(topics, mode, platform.today()),
+    [round],
+  );
+  const [index, setIndex] = useState(0);
+  const [score, setScore] = useState({ right: 0, total: 0 });
+  useEffect(() => {
+    setIndex(0);
+    setScore({ right: 0, total: 0 });
+  }, [session]);
+
+  const onAnswers = useCallback(
+    (answers: Answer[]) => {
+      setScore((s) => ({
+        right: s.right + answers.filter((a) => a.correct).length,
+        total: s.total + answers.length,
+      }));
+      api.answer(platform.today(), answers).catch((e: unknown) => {
+        toast(`Ответ не сохранён: ${e instanceof Error ? e.message : String(e)}`, 'bad');
+      });
+    },
+    [api, platform, toast],
+  );
+  const onNext = useCallback(() => {
+    setIndex((i) => i + 1);
+  }, []);
+
+  if (error) return <p className="error">Не удалось собрать занятие: {error}</p>;
+  if (!session) return <p className="muted">Собираю занятие…</p>;
+  const exercises = session.exercises;
+  if (exercises.length === 0)
+    return (
+      <div className="card done-card">
+        <h2>Здесь пока нечего учить</h2>
+        <p className="muted">
+          Добавьте слова, грамматику или глаголы в эти темы, или выберите другой режим.
+        </p>
+      </div>
+    );
+  const current = exercises[index];
+  if (!current)
+    return (
+      <div className="card done-card">
+        <h2>¡Muy bien!</h2>
+        {score.total > 0 && (
+          <>
+            <div className="big-number">
+              {score.right}/{score.total}
+            </div>
+            <p className="muted">правильных ответов</p>
+          </>
+        )}
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setRound((r) => r + 1);
+          }}
+        >
+          Ещё занятие
+        </button>
+      </div>
+    );
+  return (
+    <>
+      {session.practice && index === 0 && (
+        <p className="muted">На сегодня всё повторено — это дополнительная практика.</p>
+      )}
+      <div
+        className="progress"
+        role="progressbar"
+        aria-valuenow={index}
+        aria-valuemax={exercises.length}
+      >
+        <span style={{ width: `${String((index / exercises.length) * 100)}%` }} />
+      </div>
+      <ExerciseView key={index} exercise={current} onAnswers={onAnswers} onNext={onNext} />
+    </>
+  );
+};

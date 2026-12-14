@@ -23,7 +23,7 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian): an admin page loa
 - **CLAUDE tree:** every code folder has a `CLAUDE.md`. Line 3 links its parent, and the parent links back. Local files say only what's true there and point to `docs/`.
 - **Before "done":** run fast checks while working. Run the full checks once, in the background (`tools/repo/heavy_checks.sh`). Look at a screenshot after visible changes, rebuild after code changes, then answer briefly: what changed, how it was checked, what wasn't done.
 - **Push without asking:** push each ready change to its pull request (one open at a time; check it is still open first). The user merges.
-- **Deploying:** CI deploys to production and releases the APK on every merge to `main` (user's rule, 2026-12-14). Claude never deploys by hand; finished work is shown on the local preview <http://localhost:8787> (`docs/WORKFLOW.md` §9).
+- **Deploying:** CI deploys to production and releases the APK on every merge to `main` (user's rule, 2026-12-14). Claude never deploys by hand; finished work is shown on the local preview <http://localhost:8788> (`docs/WORKFLOW.md` §9).
 - **Watch CI in the background, without tokens:** after every push run `node tools/repo/src/ci.ts --wait` with `run_in_background` and carry on; never poll or sleep-loop. It reports when the run ends; fix any red job and push again.
 - **Batch:** when several points are listed, do them all and answer point by point.
 

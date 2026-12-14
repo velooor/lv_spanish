@@ -1,0 +1,82 @@
+/** One exercise of any type (R6). The parent keys it by position so state resets. */
+import type { Answer, Exercise } from '@lvs/domain';
+import { Options } from './Options.tsx';
+import { LearnCard } from './LearnCard.tsx';
+import { MatchRound } from './MatchRound.tsx';
+
+interface Props {
+  exercise: Exercise;
+  onAnswers: (answers: Answer[]) => void;
+  onNext: () => void;
+}
+
+export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
+  const one = (correct: boolean) => {
+    if (e.type !== 'learn' && e.type !== 'match')
+      onAnswers([{ kind: e.kind, itemId: e.itemId, direction: e.direction, correct }]);
+  };
+  switch (e.type) {
+    case 'learn':
+      return <LearnCard card={e} onNext={onNext} />;
+    case 'match':
+      return <MatchRound round={e} onAnswers={onAnswers} onNext={onNext} />;
+    case 'choice':
+      return (
+        <section className="card" aria-label="Выберите перевод">
+          <div className="kicker">
+            {e.direction === 'es-ru' ? 'Как перевести?' : '¿Cómo se dice?'}
+          </div>
+          <div
+            className={`word ${e.direction === 'ru-es' ? 'ru' : ''}`}
+            lang={e.direction === 'es-ru' ? 'es' : 'ru'}
+          >
+            {e.prompt}
+          </div>
+          <Options
+            options={e.options}
+            answer={e.answer}
+            onResult={one}
+            onNext={onNext}
+            lang={e.direction === 'es-ru' ? 'ru' : 'es'}
+            after={e.note && <p className="note">{e.note}</p>}
+          />
+        </section>
+      );
+    case 'gap':
+      return (
+        <section className="card" aria-label="Вставьте пропуск">
+          <div className="kicker">Вставьте слово</div>
+          <p className="sentence" lang="es">
+            {e.before}
+            <span className="gap">…</span>
+            {e.after}
+          </p>
+          <Options
+            options={e.options}
+            answer={e.answer}
+            onResult={one}
+            onNext={onNext}
+            lang="es"
+            after={
+              <>
+                {e.hint && <p className="note">{e.hint}</p>}
+                {e.explanation && <p>{e.explanation}</p>}
+              </>
+            }
+          />
+        </section>
+      );
+    case 'verb':
+      return (
+        <section className="card" aria-label="Форма глагола">
+          <div className="kicker">
+            {e.tense} · {e.ru}
+          </div>
+          <div className="word" lang="es">
+            {e.person} <span className="muted">({e.infinitive})</span>
+          </div>
+          <Options options={e.options} answer={e.answer} onResult={one} onNext={onNext} lang="es" />
+        </section>
+      );
+  }
+};

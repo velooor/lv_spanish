@@ -24,7 +24,7 @@
 
 ```sh
 npx vitest run apps/api
-npm run dev -w @lvs/api     # local Worker + local D1 on http://localhost:8787 (needs apps/web/dist)
+npm run dev -w @lvs/api     # local Worker + local D1 on http://localhost:8788 (needs apps/web/dist)
 ```
 
 ## When this folder changes, also update

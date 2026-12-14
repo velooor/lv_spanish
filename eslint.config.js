@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/coverage/**',
+      '**/.wrangler/**',
       '**/*.config.*',
       'eslint.config.js',
     ],
@@ -33,6 +34,13 @@ export default tseslint.config(
     rules: {
       'no-restricted-globals': ['error', 'fetch', 'Date', 'localStorage', 'console'],
       'no-restricted-imports': ['error', { patterns: ['node:*'] }],
+    },
+  },
+  {
+    // JSX spreads one element over many lines (docs/CODING_STANDARDS.md §3).
+    files: ['**/*.tsx'],
+    rules: {
+      'max-lines-per-function': ['warn', { max: 100, skipBlankLines: true, skipComments: true }],
     },
   },
   {

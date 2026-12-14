@@ -1,0 +1,19 @@
+import '@fontsource-variable/fraunces';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ApiContext, httpApi } from './api.ts';
+import { App } from './App.tsx';
+import { browserPlatform, PlatformContext } from './platform.ts';
+import './styles.css';
+
+const root = document.getElementById('root');
+if (root)
+  createRoot(root).render(
+    <StrictMode>
+      <ApiContext value={httpApi(import.meta.env.VITE_API_BASE ?? '')}>
+        <PlatformContext value={browserPlatform()}>
+          <App />
+        </PlatformContext>
+      </ApiContext>
+    </StrictMode>,
+  );

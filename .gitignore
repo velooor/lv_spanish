@@ -34,3 +34,6 @@ playwright-report/
 /*.jpg
 /*.jpeg
 /*.heic
+
+# Local wrangler state (local D1, caches)
+.wrangler/

@@ -58,5 +58,5 @@ On `GET /api/prompts` and `GET /api/schemas` the Worker inserts missing prompts 
 
 ## Build and run
 
-- Local: `npm run preview` (root) builds the web app and runs `wrangler dev` on <http://localhost:8787> with a local D1 (migrations applied first). The Stop hook (re)starts it ([WORKFLOW §9](WORKFLOW.md#9-push-rules)).
+- Local: `npm run preview` (root) builds the web app and runs `wrangler dev` on <http://localhost:8788> with a local D1 (migrations applied first). The Stop hook (re)starts it ([WORKFLOW §9](WORKFLOW.md#9-push-rules)).
 - CI/CD and releases: [WORKFLOW §10](WORKFLOW.md#10-cicd-githubworkflowsciyml-pinned-by-toolsreposrccitestts).

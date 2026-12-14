@@ -32,11 +32,11 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 4 — Web (`apps/web`)
 
-- [ ] Theme, layout, nav, flag favicon [R9, R10]
-- [ ] Train: all modes with animations, topic picker [R5, R6]
-- [ ] Stats [R8]
-- [ ] Admin: topics, import with preview, prompts with copy buttons, manual word [R1–R4]
-- [ ] Settings with version and Android-only Upgrade [R12]
+- [~] Theme, layout, nav, flag favicon [R9, R10] — 2026-12-14 built; screenshot fixes (bottom nav, flip card, topic rows) applied, re-check pending
+- [~] Train: all modes with animations, topic picker [R5, R6] — 2026-12-14 built and tried on the local preview; **web component tests still missing** (coverage gate)
+- [~] Stats [R8] — 2026-12-14 built
+- [~] Admin: topics, import with preview, prompts with copy buttons, manual word [R1–R4] — 2026-12-14 built
+- [~] Settings with version and Android-only Upgrade [R12] — 2026-12-14 built
 
 ## Phase 5 — Android (Capacitor)
 
@@ -45,7 +45,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 ## Phase 6 — CI/CD and local review
 
 - [ ] CI: `check` → `e2e` → `android` (APK artifact on PRs) → on `main`: `deploy` + `release` [R13]
-- [ ] Stop hook: rebuild and (re)start the local preview at http://localhost:8787 when work is ready
+- [ ] Stop hook: rebuild and (re)start the local preview at http://localhost:8788 when work is ready
 - [ ] End-of-phase review of R0–R13 against the app
 
 ## Backlog

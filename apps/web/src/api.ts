@@ -1,0 +1,116 @@
+/** The client for docs/API.md. Screens get it from context, so tests pass a fake. */
+import type { Answer, Counts, Issue, Kind, Mode, Session } from '@lvs/domain';
+import { createContext, useContext } from 'react';
+
+export interface Topic {
+  id: number;
+  title: string;
+  position: number;
+  words: number;
+  grammar: number;
+  verbs: number;
+}
+export interface WordRow {
+  id: number;
+  es: string;
+  ru: string;
+  note: string | null;
+  topicId: number | null;
+}
+export interface ImportResult {
+  added: number;
+  items: string[];
+  duplicates: string[];
+}
+export interface Prompt {
+  kind: Kind;
+  text: string;
+  updatedAt: string;
+}
+export interface Stats {
+  topics: ({ id: number | null; title: string } & Counts)[];
+  total: Counts;
+  today: { answers: number; correct: number };
+  accuracy: number | null;
+}
+
+export interface Api {
+  topics: () => Promise<Topic[]>;
+  createTopic: (title: string) => Promise<Topic>;
+  updateTopic: (id: number, patch: { title?: string; position?: number }) => Promise<Topic>;
+  deleteTopic: (id: number) => Promise<void>;
+  createWord: (w: {
+    es: string;
+    ru: string;
+    note?: string;
+    topicId: number | null;
+  }) => Promise<WordRow>;
+  importItems: (
+    kind: Kind,
+    topicId: number,
+    items: unknown[],
+    dryRun: boolean,
+  ) => Promise<ImportResult>;
+  prompts: () => Promise<Prompt[]>;
+  savePrompt: (kind: Kind, text: string) => Promise<Prompt>;
+  schemas: () => Promise<{ kind: Kind; json: string }[]>;
+  session: (topics: number[], mode: Mode, today: string) => Promise<Session>;
+  answer: (today: string, answers: Answer[]) => Promise<void>;
+  stats: (today: string) => Promise<Stats>;
+}
+
+/** An API error with the server's message and per-field issues. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly issues: Issue[] = [],
+  ) {
+    super(message);
+  }
+}
+
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i)): Api => {
+  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const res = await fetcher(`${base}/api${path}`, {
+      method,
+      ...(body === undefined
+        ? {}
+        : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; issues?: Issue[] };
+    if (!res.ok)
+      throw new ApiError(data.error ?? `HTTP ${String(res.status)}`, res.status, data.issues);
+    return data as T;
+  };
+  return {
+    topics: () => call('GET', '/topics'),
+    createTopic: (title) => call('POST', '/topics', { title }),
+    updateTopic: (id, patch) => call('PATCH', `/topics/${String(id)}`, patch),
+    deleteTopic: async (id) => {
+      await call('DELETE', `/topics/${String(id)}`);
+    },
+    createWord: (w) => call('POST', '/words', w),
+    importItems: (kind, topicId, items, dryRun) =>
+      call('POST', `/import/${kind}`, { topicId, items, dryRun }),
+    prompts: () => call('GET', '/prompts'),
+    savePrompt: (kind, text) => call('PUT', `/prompts/${kind}`, { text }),
+    schemas: () => call('GET', '/schemas'),
+    session: (topics, mode, today) =>
+      call('GET', `/session?topics=${topics.join(',')}&mode=${mode}&today=${today}`),
+    answer: async (today, answers) => {
+      await call('POST', '/answers', { today, answers });
+    },
+    stats: (today) => call('GET', `/stats?today=${today}`),
+  };
+};
+
+export const ApiContext = createContext<Api | null>(null);
+
+export const useApi = (): Api => {
+  const api = useContext(ApiContext);
+  if (!api) throw new Error('ApiContext is missing');
+  return api;
+};
