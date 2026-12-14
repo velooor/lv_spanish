@@ -73,6 +73,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 8 — Backlog, first round (branch `feat/backlog-1`, user: "go on backlog", 2026-12-14)
 
+- [x] Icon: bigger stars (user: "stars should be bigger"), favicon and Android launcher icons regenerated [R10] — 2026-12-14; checked at 16 and 32 px on light and dark
 - [x] Pronunciation: 🔊 and S say the Spanish aloud; native text-to-speech in the app, the browser's speech on the web [R16] — 2026-12-14
 
 ## Backlog

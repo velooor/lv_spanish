@@ -101,6 +101,7 @@ Learning runs on the keyboard alone, without choosing anything by mouse (user, 2
 `apps/web/public/icon.svg` (user, 2026-12-14):
 
 - **What it shows:** the Spanish flag as a disc (red–gold–red, 1:2:1) inside the ring of 12 gold EU stars, with a red **Ñ** in the centre (the one letter only Spanish has). The Ñ is drawn as shapes, not text, so it looks the same everywhere.
+- **Big stars:** each star's outer radius is 34 of 512 on a ring of radius 184, so the stars read at launcher size (user, 2026-12-14: "stars should be bigger").
 - **No background, filling the whole square:** no blue tile, no rounded corners, no margin; the stars reach the edges (user, 2026-12-14, "no blue background, only stars", "fill all size").
 - **Uses:** the favicon and the top bar mark. `<meta name="theme-color">` is `#070a12`.
 

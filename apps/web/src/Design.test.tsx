@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import stars from '../public/bg-stars.svg?raw';
 import { Nav } from './Nav.tsx';
 import { Runway } from './screens/Runway.tsx';
+import icon from '../public/icon.svg?raw';
 import css from './styles.css?raw';
 import { useCountUp } from './useCountUp.ts';
 
@@ -70,6 +71,12 @@ describe('useCountUp', () => {
 });
 
 describe('background (DESIGN.md, user 2026-12-14)', () => {
+  it('draws the icon with big stars (user, 2026-12-14)', () => {
+    const top = /points="256\.0,(\d+\.\d)[^"]*256\.0,(\d+\.\d)/.exec(icon);
+    // The top star: tip to inner point spans the outer radius (34) minus the inner offset.
+    expect(Number(top?.[2]) - Number(top?.[1])).toBeGreaterThan(40);
+  });
+
   it('shows the title big (user, 2026-12-14)', () => {
     const brand = (/\.brand \{[^}]*\}/.exec(css)?.[0] ?? '').replace(/\s+/g, ' ');
     expect(brand).toContain('font: 800 clamp(1.6rem, 6.5vw, 2.2rem) var(--font-display)');
