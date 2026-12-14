@@ -30,7 +30,7 @@ Input, stored data and external feeds are checked once where they enter (zod or 
 
 ## 5. Small, focused, readable
 
-One concept per file and functions of about 40 lines or fewer (ESLint warns at 60, and the commit hook allows no warnings). Names describe intent. Comments explain _why_; the code says _what_. No dead code or commented-out blocks; git keeps history.
+One concept per file and functions of about 40 lines or fewer (ESLint warns at 60, and the commit hook allows no warnings). React components in `.tsx` may reach 100 lines: one JSX element with its attributes spans many short lines, so the same logic reads longer (2026-12-14). Names describe intent. Comments explain _why_; the code says _what_. No dead code or commented-out blocks; git keeps history.
 
 ## 6. Git workflow
 

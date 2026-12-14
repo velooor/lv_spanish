@@ -1,11 +1,12 @@
 # lv_spanish
 
-> **CLAUDE tree** · root · children: [docs](docs/CLAUDE.md), [repo tools](tools/repo/CLAUDE.md) · spec: [docs/](docs/CLAUDE.md)
+> **CLAUDE tree** · root · children: [docs](docs/CLAUDE.md), [repo tools](tools/repo/CLAUDE.md), [domain](packages/domain/CLAUDE.md), [api](apps/api/CLAUDE.md), [web](apps/web/CLAUDE.md) · spec: [docs/](docs/CLAUDE.md)
 
-A personal app for learning Spanish. **The requirements are not written yet**: the user brings them in a new session, and they go into `docs/REQUIREMENTS.md` and `docs/PLAN.md` before any app code. The working setup (rules, hooks, CI) was carried over from lv_banking on 2026-12-14, **without the security parts**: this is a learning app, so there is no data guard, auth or privacy machinery (user's rule, 2026-12-14).
+A personal app for learning Spanish (A1, Spanish ↔ Russian): an admin page loads topics, words, grammar and irregular verbs from AI-made JSON; the trainer teaches them with spaced repetition. Web + Android (Capacitor) over one Cloudflare Worker + D1 (`docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md`). The working setup (rules, hooks, CI) was carried over from lv_banking on 2026-12-14, **without the security parts**: this is a learning app, so there is no data guard, auth or privacy machinery (user's rule, 2026-12-14).
 
 ## Start every task here
 
+0. **Read the docs before anything else:** `docs/CLAUDE.md` (the index), then the docs for your area.
 1. Read `docs/PLAN.md` and find the item. If it isn't there, add it first. Big changes need a plan first: `docs/WORKFLOW.md` §5.
 2. Read the requirement in `docs/REQUIREMENTS.md` and the doc for the area (index: `docs/CLAUDE.md`).
 3. Find the twin: copy the closest existing element, and grep its classes so the new one joins every rule.
@@ -22,8 +23,8 @@ A personal app for learning Spanish. **The requirements are not written yet**: t
 - **CLAUDE tree:** every code folder has a `CLAUDE.md`. Line 3 links its parent, and the parent links back. Local files say only what's true there and point to `docs/`.
 - **Before "done":** run fast checks while working. Run the full checks once, in the background (`tools/repo/heavy_checks.sh`). Look at a screenshot after visible changes, rebuild after code changes, then answer briefly: what changed, how it was checked, what wasn't done.
 - **Push without asking:** push each ready change to its pull request (one open at a time; check it is still open first). The user merges.
-- **Deploying:** production only on the user's direct order, never as part of finishing a task. Until the requirements name the app and its hosting, there is nothing to deploy (`docs/WORKFLOW.md` §9).
-- **Watch CI in the background, without tokens:** after every push run `node tools/repo/src/ci.ts --wait` with `run_in_background` and carry on; never poll or sleep-loop. It reports when the run ends; fix any red job and push again.
+- **Deploying:** CI deploys to production and releases the APK on every merge to `main` (user's rule, 2026-12-14). Claude never deploys by hand; finished work is shown on the local preview <http://localhost:8788> (`docs/WORKFLOW.md` §9).
+- **Watch CI in the background, without tokens:** after every push run `node tools/repo/src/ci.ts --wait` with `run_in_background` and carry on; never poll or sleep-loop. It reports when the run ends; fix any red job and push again. **Always in the background, never a foreground wait; when its completion notice arrives, report the result job by job, without being asked** (user's rule, 2026-12-14).
 - **Batch:** when several points are listed, do them all and answer point by point.
 
 ## Enforced automatically
@@ -35,18 +36,19 @@ A personal app for learning Spanish. **The requirements are not written yet**: t
   - requires docs and tests to have changed too;
   - checks size limits (this file ≤ 120 lines);
   - stages new files (`.gitignore` decides what stays local);
-  - rebuilds registered build outputs (none yet).
+  - rebuilds the web build and keeps the local preview on <http://localhost:8788> running (prints the URL).
 - Git: lefthook pre-commit (format, lint) and pre-push (refuses pushes to `main`, then typecheck and tests).
 - `tools/repo/src/claudeTree.test.ts` (the CLAUDE tree) and `ci.test.ts` (pipeline shape). ESLint with zero warnings, strict TypeScript, coverage gates.
 
 ## Repo map
 
-| Path         | What                                                          | May import        |
-| ------------ | ------------------------------------------------------------- | ----------------- |
-| `tools/repo` | Repo tooling: hooks logic, CI watcher, AI review, tree check  | node built-ins    |
-| `docs/`      | Plan, requirements, workflow, troubleshooting, standards      | —                 |
-| `apps/*`     | Apps, once the requirements say which (each gets a CLAUDE.md) | `packages/*`      |
-| `packages/*` | Shared code, e.g. a pure `domain` package                     | per its CLAUDE.md |
+| Path              | What                                                         | May import        |
+| ----------------- | ------------------------------------------------------------ | ----------------- |
+| `tools/repo`      | Repo tooling: hooks logic, CI watcher, AI review, tree check | node built-ins    |
+| `docs/`           | Plan, requirements, workflow, troubleshooting, standards     | —                 |
+| `packages/domain` | Pure learning rules: schemas, spaced repetition, sessions    | zod only          |
+| `apps/api`        | Cloudflare Worker (Hono) + D1; serves the web build too      | `packages/domain` |
+| `apps/web`        | React UI for web and Android (Capacitor project inside)      | `packages/domain` |
 
 ## Commands (npm workspaces, Node 22)
 

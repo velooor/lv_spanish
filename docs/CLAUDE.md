@@ -4,17 +4,20 @@
 
 ## What is here (one file per topic; read the one for your area first)
 
-| File                  | Holds                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `PLAN.md`             | **Single source of progress**: phases, ticked items with dates, backlog                                  |
-| `REQUIREMENTS.md`     | R1… with stable ids, plus deliberate deviations (empty until the user brings the requirements)           |
-| `OPEN_QUESTIONS.md`   | Decisions or actions waiting for the user (Q1…), and the resolved ones                                   |
-| `WORKFLOW.md`         | How work is done: precedence, docs as memory, remember, CLAUDE tree, before "done", git, push, CI, hooks |
-| `TROUBLESHOOTING.md`  | Problems already solved (symptom → cause → fix). Search it before solving anything                       |
-| `CODING_STANDARDS.md` | Engineering rules (pure core, tests, KISS/SOLID, CLIs, reliability)                                      |
-| `adr/NNNN-*.md`       | One per significant decision (context → decision → consequences)                                         |
+| File                  | Holds                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `PLAN.md`             | **Single source of progress**: phases, ticked items with dates, backlog                                                 |
+| `REQUIREMENTS.md`     | R0–R14 with stable ids, plus deliberate deviations                                                                      |
+| `ARCHITECTURE.md`     | Components, data flow, D1 tables, spaced repetition and session rules                                                   |
+| `API.md`              | Every endpoint of the Worker                                                                                            |
+| `DESIGN.md`           | The current design: tokens, screens, components (twins), motion, icon                                                   |
+| `OPEN_QUESTIONS.md`   | Decisions or actions waiting for the user (Q1…), and the resolved ones                                                  |
+| `WORKFLOW.md`         | How work is done: precedence, docs as memory, remember, CLAUDE tree, before "done", git, push, CI, hooks                |
+| `TROUBLESHOOTING.md`  | Problems already solved (symptom → cause → fix). Search it before solving anything                                      |
+| `CODING_STANDARDS.md` | Engineering rules (pure core, tests, KISS/SOLID, CLIs, reliability)                                                     |
+| `adr/NNNN-*.md`       | One per significant decision: [0001](adr/0001-setup-from-lv-banking.md), [0002](adr/0002-stack-cloudflare-capacitor.md) |
 
-Added when the app exists: `DESIGN.md` (visual direction and the as-built design system), `ARCHITECTURE.md` (components and data flow), `API.md` if there is a server.
+Every doc here is linked from at least one other doc (this table counts; checked by `tools/repo/src/claudeTree.test.ts`, user's rule 2026-12-14).
 
 ## Rules
 

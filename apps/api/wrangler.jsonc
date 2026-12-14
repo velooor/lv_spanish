@@ -1,0 +1,22 @@
+// Cloudflare Worker: the API (/api/*) and the web build (apps/web/dist) on one origin.
+// docs/ARCHITECTURE.md; deploy runs in CI on every merge to main (docs/WORKFLOW.md §10).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "lv-spanish",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lv_spanish",
+      // Created 2026-12-14 with `wrangler d1 create lv_spanish` (docs/OPEN_QUESTIONS.md Q4).
+      "database_id": "6473304e-3a3d-4af4-b3df-3eef2175625e",
+      "migrations_dir": "migrations",
+    },
+  ],
+}

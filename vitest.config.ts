@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     // A new workspace joins this list (and coverage.include) when it gets tests.
-    projects: ['tools/repo'],
+    projects: ['tools/repo', 'packages/domain', 'apps/api', 'apps/web'],
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**', 'apps/*/src/**', 'tools/*/src/**'],

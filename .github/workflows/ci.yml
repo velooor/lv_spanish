@@ -1,9 +1,10 @@
 name: CI
 
 # Every pull request and every push to main runs the pipeline, cheapest stage first:
-# check (format, lint, typecheck, tests + coverage gates, build) → AI review (pull requests only).
-# Browser flows, an app build and a deploy join here once the requirements name the app
-# (docs/PLAN.md). Pinned by tools/repo/src/ci.test.ts; docs/WORKFLOW.md § CI/CD describes it.
+# check (format, lint, typecheck, tests + coverage gates, build) → e2e (browser smoke on a local
+# Worker + D1) → android (APK) and, on PRs, the AI review. On every push to main (a merge):
+# deploy (D1 migrations + Worker) and release (signed APK as a GitHub Release), user's rule
+# 2026-12-14. Pinned by tools/repo/src/ci.test.ts; docs/WORKFLOW.md § CI/CD describes it.
 on:
   # Feature branches are checked through their pull request only, so a commit is checked once.
   push:
@@ -16,7 +17,7 @@ on:
         description: Job to run (its prerequisites run too)
         type: choice
         default: all
-        options: [all, check, ai-review]
+        options: [all, check, e2e, android, ai-review]
 
 permissions:
   contents: read
@@ -43,6 +44,83 @@ jobs:
         with:
           name: coverage
           path: coverage/
+          retention-days: 14
+
+  e2e:
+    # A newer push to the same branch cancels this job (per job; main never cancels).
+    concurrency:
+      group: ci-e2e-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    needs: check
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","e2e"]'), inputs.job)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build -w @lvs/web
+      - run: npm run e2e -w @lvs/web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: apps/web/test-results/
+          retention-days: 14
+
+  android:
+    # A newer push to the same branch cancels this job (per job; main never cancels).
+    concurrency:
+      group: ci-android-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    needs: check
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","android"]'), inputs.job)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The APK calls the production Worker (docs/ARCHITECTURE.md; OPEN_QUESTIONS Q4).
+      VITE_API_BASE: ${{ vars.API_BASE || 'https://lv-spanish.lv-api.workers.dev' }}
+      VITE_APP_VERSION: 1.${{ github.run_number }}
+      APP_VERSION_NAME: 1.${{ github.run_number }}
+      APP_VERSION_CODE: ${{ github.run_number }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: npm ci
+      - run: npm run android -w @lvs/web
+      # With the release key (Q5) the APK is signed for upgrades; without it, a debug APK to try.
+      - name: Build the APK
+        working-directory: apps/web/android
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/lv-espanol.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/lv-espanol.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: lv-espanol.apk
           retention-days: 14
 
   ai-review:
@@ -82,3 +160,55 @@ jobs:
           name: ai-review
           path: ai-review.md
           retention-days: 28
+
+  deploy:
+    # Production on every merge to main (user's rule, 2026-12-14); never cancelled.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    needs: [check, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Runs only where the Cloudflare secrets exist (OPEN_QUESTIONS Q4).
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - run: npm run build -w @lvs/web
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          VITE_APP_VERSION: 1.${{ github.run_number }}
+      - run: npm run deploy -w @lvs/api
+        if: env.CLOUDFLARE_API_TOKEN != ''
+
+  release:
+    # A new APK release on every merge to main (R12, R13), after the deploy it talks to.
+    needs: [android, deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Only a signed APK is released: a debug one could not be upgraded later (Q5).
+    env:
+      SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        if: env.SIGNED == 'true'
+        with:
+          name: apk
+      - name: Publish the release
+        if: env.SIGNED == 'true'
+        run: |
+          gh release create "v1.${{ github.run_number }}" lv-espanol.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "lv español 1.${{ github.run_number }}" --notes "Built from ${GITHUB_SHA::7}." --latest

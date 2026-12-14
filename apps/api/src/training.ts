@@ -1,0 +1,168 @@
+/** Sessions, answers and stats (R5–R8; docs/API.md). The rules live in @lvs/domain. */
+import {
+  type Answer,
+  buildSession,
+  computeStats,
+  type Day,
+  type Grammar,
+  type Mode,
+  progressKey,
+  review,
+  type ReviewState,
+  type Rng,
+  type Session,
+  type StatItem,
+  type Tense,
+  type Verb,
+  type Word,
+} from '@lvs/domain';
+import { placeholders, type Q } from './db.ts';
+import { listTopics, type WordRow } from './content.ts';
+
+interface ProgressRow extends ReviewState {
+  kind: string;
+  itemId: number;
+  direction: string;
+}
+
+const PROGRESS_COLS =
+  'kind, item_id AS itemId, direction, box, due_on AS dueOn, lapses, correct, wrong, last_seen AS lastSeen';
+
+const toState = (r: ProgressRow): ReviewState => ({
+  box: r.box,
+  dueOn: r.dueOn,
+  lapses: r.lapses,
+  correct: r.correct,
+  wrong: r.wrong,
+  lastSeen: r.lastSeen,
+});
+
+const loadProgress = async (db: Q): Promise<Map<string, ReviewState>> =>
+  new Map(
+    (await db.all<ProgressRow>(`SELECT ${PROGRESS_COLS} FROM progress`)).map((r) => [
+      progressKey(r.kind as Answer['kind'], r.itemId, r.direction),
+      toState(r),
+    ]),
+  );
+
+interface GrammarRow {
+  id: number;
+  topicId: number | null;
+  sentence: string;
+  answer: string;
+  options: string;
+  hint: string | null;
+  explanation: string | null;
+}
+interface VerbRow {
+  id: number;
+  topicId: number | null;
+  infinitive: string;
+  ru: string;
+  tense: string;
+  forms: string;
+}
+
+const inTopics = (n: number) => `topic_id IN (${placeholders(n)})`;
+
+export const createSession = async (
+  db: Q,
+  query: { topics: number[]; mode: Mode; today: Day; size: number },
+  rng: Rng,
+): Promise<Session> => {
+  const t = query.topics;
+  const words = await db.all<Word>(
+    `SELECT id, es, ru, note, topic_id AS topicId FROM words WHERE ${inTopics(t.length)}`,
+    ...t,
+  );
+  const grammar = (
+    await db.all<GrammarRow>(
+      `SELECT id, topic_id AS topicId, sentence, answer, options, hint, explanation FROM grammar_items WHERE ${inTopics(t.length)}`,
+      ...t,
+    )
+  ).map(({ options, ...g }): Grammar => ({ ...g, wrong: JSON.parse(options) as string[] }));
+  const verbs = (
+    await db.all<VerbRow>(
+      `SELECT id, topic_id AS topicId, infinitive, ru, tense, forms FROM verbs WHERE ${inTopics(t.length)}`,
+      ...t,
+    )
+  ).map((v): Verb => ({ ...v, tense: v.tense as Tense, forms: JSON.parse(v.forms) as string[] }));
+  const bank = await db.all<WordRow>(
+    'SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT 5000',
+  );
+  return buildSession({
+    words,
+    grammar,
+    verbs,
+    bank,
+    progress: await loadProgress(db),
+    mode: query.mode,
+    today: query.today,
+    size: query.size,
+    rng,
+  });
+};
+
+/** Applies `review()` to each answer and logs it; answers to unknown items are ignored. */
+export const saveAnswers = async (db: Q, today: Day, answers: Answer[]): Promise<void> => {
+  const progress = await loadProgress(db);
+  const stmts = answers.flatMap((a) => {
+    const key = progressKey(a.kind, a.itemId, a.direction);
+    const next = review(progress.get(key), a.correct, today);
+    progress.set(key, next);
+    return [
+      db.stmt(
+        `INSERT OR REPLACE INTO progress (kind, item_id, direction, box, due_on, lapses, correct, wrong, last_seen)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        a.kind,
+        a.itemId,
+        a.direction,
+        next.box,
+        next.dueOn,
+        next.lapses,
+        next.correct,
+        next.wrong,
+        next.lastSeen,
+      ),
+      db.stmt(
+        'INSERT INTO answers (kind, item_id, direction, correct, answered_on) VALUES (?, ?, ?, ?, ?)',
+        a.kind,
+        a.itemId,
+        a.direction,
+        a.correct ? 1 : 0,
+        today,
+      ),
+    ];
+  });
+  await db.batch(stmts);
+};
+
+export const getStats = async (db: Q, today: Day) => {
+  const items = await db.all<StatItem>(
+    `SELECT 'word' AS kind, id, topic_id AS topicId FROM words
+     UNION ALL SELECT 'grammar', id, topic_id FROM grammar_items
+     UNION ALL SELECT 'verb', id, topic_id FROM verbs`,
+  );
+  const { byTopic, total } = computeStats(items, await loadProgress(db), today);
+  const day = await db.first<{ n: number; ok: number | null }>(
+    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers WHERE answered_on = ?',
+    today,
+  );
+  const all = await db.first<{ n: number; ok: number | null }>(
+    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers',
+  );
+  const topics = (await listTopics(db)).map((t) => ({
+    id: t.id,
+    title: t.title,
+    ...(byTopic.get(t.id) ?? emptyLike()),
+  }));
+  const none = byTopic.get(null);
+  return {
+    topics: none ? [...topics, { id: null, title: 'Без темы', ...none }] : topics,
+    total,
+    today: { answers: day?.n ?? 0, correct: day?.ok ?? 0 },
+    accuracy: all && all.n > 0 ? (all.ok ?? 0) / all.n : null,
+  };
+};
+
+const emptyLike = () => ({ total: 0, new: 0, learning: 0, known: 0, due: 0, struggling: 0 });

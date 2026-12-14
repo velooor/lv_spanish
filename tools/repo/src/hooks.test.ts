@@ -24,6 +24,7 @@ const world = (over: {
   env?: Record<string, string>;
 }) => {
   const calls: string[] = [];
+  const started: string[] = [];
   let touched = 0;
   const times = over.times ?? {};
   const d: StopDeps = {
@@ -46,10 +47,15 @@ const world = (over: {
       calls.push(key);
       return over.results?.[key] ?? { status: 0, out: '' };
     },
+    start: (cmd, args) => {
+      started.push(`${cmd} ${args.join(' ')}`);
+    },
     env: over.env ?? {},
   };
-  return { d, calls, touched: () => touched };
+  return { d, calls, started, touched: () => touched };
 };
+
+const message = (out: string) => (JSON.parse(out) as { systemMessage: string }).systemMessage;
 
 describe('stop-check hook', () => {
   it('stamps on first run and is silent when nothing changed', () => {
@@ -78,8 +84,8 @@ describe('stop-check hook', () => {
     const w = world({
       times: { 'apps/web/src/a.ts': 200, 'apps/web/src/a.test.ts': 200, 'docs/PLAN.md': 200 },
     });
-    expect(stopCheck('{}', w.d)).toBe('');
-    expect(w.calls).toEqual(['npm test']);
+    expect(message(stopCheck('{}', w.d))).toContain('Local preview');
+    expect(w.calls).toEqual(['npm test', 'curl -sf -o /dev/null http://localhost:8788/api/topics']);
     expect(w.touched()).toBe(1);
   });
 
@@ -112,6 +118,32 @@ describe('stop-check hook', () => {
       times: { 'apps/web/dist/index.html': 170, 'apps/web/src/x.tsx': 160, 'docs/a.md': 160 },
     });
     expect(stopCheck('{}', fresh.d, builds)).not.toContain('rebuild');
+  });
+
+  it('keeps the local preview running when app code changed and all is green', () => {
+    const changed = {
+      'apps/web/src/x.tsx': 160,
+      'apps/web/src/x.test.tsx': 160,
+      'apps/web/dist/index.html': 170,
+      'docs/a.md': 160,
+    };
+    const probe = 'curl -sf -o /dev/null http://localhost:8788/api/topics';
+    const down = world({ times: changed, results: { [probe]: { status: 7, out: '' } } });
+    expect(message(stopCheck('{}', down.d))).toContain(
+      'Local preview starting: http://localhost:8788',
+    );
+    expect(down.started).toEqual(['npm run preview']);
+
+    const up = world({ times: changed });
+    expect(message(stopCheck('{}', up.d))).toBe(
+      'Local preview (up to date): http://localhost:8788',
+    );
+    expect(up.started).toEqual([]);
+
+    const toolsOnly = world({
+      times: { 'tools/repo/src/a.ts': 160, 'tools/repo/src/a.test.ts': 160, 'docs/a.md': 160 },
+    });
+    expect(stopCheck('{}', toolsOnly.d)).toBe('');
   });
 
   it('skips headless AI runs', () => {

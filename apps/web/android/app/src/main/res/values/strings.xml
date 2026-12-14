@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">lv español</string>
+    <string name="title_activity_main">lv español</string>
+    <string name="package_name">dev.lvspanish.app</string>
+    <string name="custom_url_scheme">dev.lvspanish.app</string>
+</resources>
