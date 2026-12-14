@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest';
+import { type ProgressMap, progressKey } from './model.ts';
+import { seeded } from './random.ts';
+import type { Mode } from './schemas.ts';
+import { buildSession, type Exercise, type SessionInput } from './session.ts';
+import type { ReviewState } from './srs.ts';
+import { grammar, TODAY, verb, words } from './testing.ts';
+
+const st = (p: Partial<ReviewState> = {}): ReviewState => ({
+  box: 2,
+  dueOn: '2026-12-30',
+  lapses: 0,
+  correct: 1,
+  wrong: 0,
+  lastSeen: TODAY,
+  ...p,
+});
+
+const input = (p: Partial<SessionInput> = {}): SessionInput => {
+  const ws = words(6);
+  return {
+    words: ws,
+    grammar: [],
+    verbs: [],
+    bank: ws,
+    progress: new Map(),
+    mode: 'mixed',
+    today: TODAY,
+    size: 40,
+    rng: seeded(7),
+    ...p,
+  };
+};
+
+const types = (es: Exercise[]) => es.map((e) => e.type);
+
+describe('buildSession — mixed', () => {
+  it('starts a fresh topic with learn cards, then tests them (R5)', () => {
+    const s = buildSession(input({ words: words(3), bank: words(3) }));
+    expect(s.practice).toBe(false);
+    expect(types(s.exercises)).toEqual(['learn', 'learn', 'learn', 'choice', 'choice', 'choice']);
+    const choice = s.exercises[3];
+    expect(choice?.type === 'choice' && choice.direction).toBe('es-ru');
+  });
+
+  it('limits new words per session and chunks learn cards by four', () => {
+    const s = buildSession(input({ words: words(20), bank: words(20) }));
+    const t = types(s.exercises).filter((x) => x !== 'match');
+    expect(t.filter((x) => x === 'learn')).toHaveLength(8);
+    expect(t.slice(0, 8)).toEqual([
+      ...Array<string>(4).fill('learn'),
+      ...Array<string>(4).fill('choice'),
+    ]);
+  });
+
+  it('tests due words in both directions once ES → RU left box 0', () => {
+    const progress: ProgressMap = new Map([
+      [progressKey('word', 1, 'es-ru'), st({ box: 1, dueOn: TODAY })],
+      [progressKey('word', 2, 'es-ru'), st({ box: 0, dueOn: TODAY })],
+    ]);
+    const ws = words(2);
+    const s = buildSession(input({ words: ws, bank: words(6), progress }));
+    const dirs = s.exercises.map((e) =>
+      e.type === 'choice' ? `${String(e.itemId)}:${e.direction}` : e.type,
+    );
+    expect(dirs.sort()).toEqual(['1:es-ru', '1:ru-es', '2:es-ru']);
+  });
+
+  it('skips items that are not due and practises when nothing is due', () => {
+    const progress: ProgressMap = new Map(
+      words(6).flatMap((w) => [
+        [progressKey('word', w.id, 'es-ru'), st()],
+        [progressKey('word', w.id, 'ru-es'), st()],
+      ]),
+    );
+    const s = buildSession(input({ progress, mode: 'test' }));
+    expect(s.practice).toBe(true);
+    expect(s.exercises).toHaveLength(12);
+  });
+
+  it('keeps a word that keeps being forgotten first in line (R7)', () => {
+    const progress: ProgressMap = new Map([
+      [progressKey('word', 5, 'es-ru'), st({ box: 0, dueOn: TODAY, lapses: 5 })],
+      [progressKey('word', 3, 'es-ru'), st({ box: 2, dueOn: TODAY })],
+    ]);
+    const s = buildSession(input({ progress, mode: 'test' }));
+    const first = s.exercises[0];
+    expect(first?.type === 'choice' && first.itemId).toBe(5);
+  });
+
+  it('inserts a match round every eight exercises', () => {
+    const s = buildSession(
+      input({ words: words(10), bank: words(10), grammar: [grammar(1), grammar(2)] }),
+    );
+    expect(s.exercises[8]?.type).toBe('match');
+    const m = s.exercises[8];
+    expect(m?.type === 'match' && m.pairs).toHaveLength(5);
+  });
+
+  it('mixes grammar and verbs in', () => {
+    const s = buildSession(input({ words: [], bank: [], grammar: [grammar(1)], verbs: [verb(1)] }));
+    expect(types(s.exercises).sort()).toEqual([
+      'gap',
+      'verb',
+      'verb',
+      'verb',
+      'verb',
+      'verb',
+      'verb',
+    ]);
+  });
+
+  it('respects the size', () => {
+    expect(buildSession(input({ size: 3 })).exercises).toHaveLength(3);
+  });
+});
+
+describe('buildSession — exercises', () => {
+  it('gives four options with exactly one correct, never the answer twice', () => {
+    const s = buildSession(input({ mode: 'test' }));
+    for (const e of s.exercises) {
+      if (e.type !== 'choice') throw new Error('choice expected');
+      expect(e.options).toHaveLength(4);
+      expect(e.options.filter((o) => o === e.answer)).toHaveLength(1);
+      expect(new Set(e.options).size).toBe(4);
+    }
+  });
+
+  it('takes distractors from the bank when the topic is small', () => {
+    const s = buildSession(input({ words: words(1), bank: words(6), mode: 'test' }));
+    const e = s.exercises[0];
+    expect(e?.type === 'choice' && e.options).toHaveLength(4);
+  });
+
+  it('turns a lone word without distractors into nothing to test', () => {
+    const s = buildSession(input({ words: words(1), bank: words(1), mode: 'test' }));
+    expect(s.exercises).toEqual([]);
+  });
+
+  it('builds a gap with the sentence split around it', () => {
+    const s = buildSession(input({ words: [], grammar: [grammar(1)], mode: 'grammar' }));
+    expect(s.exercises[0]).toMatchObject({
+      type: 'gap',
+      before: 'Yo ',
+      after: ' 1.',
+      answer: 'soy',
+    });
+    const e = s.exercises[0];
+    expect(e?.type === 'gap' && [...e.options].sort()).toEqual(['eres', 'es', 'estoy', 'soy']);
+  });
+
+  it('offers the regular guess among verb options', () => {
+    const s = buildSession(input({ words: [], verbs: [verb(1)], mode: 'verbs' }));
+    expect(s.exercises).toHaveLength(6);
+    const yo = s.exercises.find((e) => e.type === 'verb' && e.direction === 'p0');
+    expect(yo).toMatchObject({ answer: 'tengo', person: 'yo', tense: 'Presente' });
+    expect(yo?.type === 'verb' && yo.options).toContain('teno');
+    expect(yo?.type === 'verb' && yo.options).toHaveLength(4);
+  });
+});
+
+describe('buildSession — learn and match', () => {
+  const run = (mode: Mode, p: Partial<SessionInput> = {}) => buildSession(input({ mode, ...p }));
+
+  it('learn shows each word once, new first', () => {
+    const progress: ProgressMap = new Map([
+      [progressKey('word', 1, 'es-ru'), st({ dueOn: TODAY })],
+    ]);
+    const s = run('learn', { progress, size: 3 });
+    expect(types(s.exercises)).toEqual(['learn', 'learn', 'learn']);
+    expect(s.exercises[0]).toMatchObject({ itemId: 1 });
+  });
+
+  it('match builds rounds of five pairs, alternating direction', () => {
+    const s = run('match', { words: words(10), bank: words(10), size: 10 });
+    expect(s.exercises).toHaveLength(2);
+    expect(s.exercises.map((e) => e.type === 'match' && e.direction)).toEqual(['es-ru', 'ru-es']);
+    const r = s.exercises[1];
+    expect(r?.type === 'match' && r.pairs[0]?.left).toMatch(/^ru/);
+  });
+
+  it('match fills a small topic from the bank', () => {
+    const s = run('match', { words: words(2), bank: words(8), size: 5 });
+    const r = s.exercises[0];
+    expect(r?.type === 'match' && r.pairs).toHaveLength(5);
+  });
+
+  it('match needs at least two words', () => {
+    expect(run('match', { words: words(1), bank: words(1) }).exercises).toEqual([]);
+  });
+});

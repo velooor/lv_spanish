@@ -1,6 +1,6 @@
 # lv_spanish
 
-> **CLAUDE tree** · root · children: [docs](docs/CLAUDE.md), [repo tools](tools/repo/CLAUDE.md) · spec: [docs/](docs/CLAUDE.md)
+> **CLAUDE tree** · root · children: [docs](docs/CLAUDE.md), [repo tools](tools/repo/CLAUDE.md), [domain](packages/domain/CLAUDE.md) · spec: [docs/](docs/CLAUDE.md)
 
 A personal app for learning Spanish (A1, Spanish ↔ Russian): an admin page loads topics, words, grammar and irregular verbs from AI-made JSON; the trainer teaches them with spaced repetition. Web + Android (Capacitor) over one Cloudflare Worker + D1 (`docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md`). The working setup (rules, hooks, CI) was carried over from lv_banking on 2026-12-14, **without the security parts**: this is a learning app, so there is no data guard, auth or privacy machinery (user's rule, 2026-12-14).
 

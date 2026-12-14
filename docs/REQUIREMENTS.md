@@ -32,7 +32,7 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
   - **Grammar**: a sentence with a gap and options; after the answer, the explanation.
   - **Verbs**: an infinitive, tense and person; choose the correct form among 4 (the other persons' forms and a regularised wrong form).
 - **R7. Spaced repetition.** Every item is tracked per direction (words: ES → RU and RU → ES; grammar and verbs: one direction). A correct answer moves it up a box and hides it until due: boxes 0–6 wait 0, 1, 2, 4, 8, 16 and 32 days. A wrong answer moves it back to box 0, so it stays in today's exercises, and counts a lapse. Due items come first, the ones with most lapses and lowest box before others; then new ones. Details: [ARCHITECTURE.md § Spaced repetition](ARCHITECTURE.md#spaced-repetition).
-- **R8. Statistics.** Per topic: items new, learning (box 1–3), known (box ≥ 4), due today and struggling (lapses ≥ 3); overall accuracy and the number of answers today.
+- **R8. Statistics.** Per topic: items new (never answered), learning (answered, some direction below box 4), known (every direction in box ≥ 4), due today and struggling (lapses ≥ 3 in a direction); overall accuracy and the number of answers today.
 
 ## Look and platform
 

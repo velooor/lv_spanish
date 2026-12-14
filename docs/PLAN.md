@@ -19,10 +19,10 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 2 — Domain (`packages/domain`)
 
-- [ ] Import schemas (words, grammar, verbs) + JSON Schema export + default prompts [R2, R3]
-- [ ] Spaced repetition `review`, `isDue`, `priority` [R7]
-- [ ] Session builder (mixed, learn, test, match, grammar, verbs), distractors, verb forms [R5, R6]
-- [ ] Stats aggregation [R8]
+- [x] Import schemas (words, grammar, verbs) + JSON Schema export + default prompts [R2, R3] — 2026-12-14
+- [x] Spaced repetition `review`, `isDue`, `priority` [R7] — 2026-12-14
+- [x] Session builder (mixed, learn, test, match, grammar, verbs), distractors, verb forms [R5, R6] — 2026-12-14
+- [x] Stats aggregation [R8] — 2026-12-14
 
 ## Phase 3 — API (`apps/api`)
 

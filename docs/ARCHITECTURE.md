@@ -38,7 +38,7 @@ Pure functions in `packages/domain/src/srs.ts` (R7):
 - Boxes 0–6 wait `0, 1, 2, 4, 8, 16, 32` days (`INTERVALS`).
 - `review(state, correct, today)`: correct → box + 1 (max 6), `due_on = today + INTERVALS[box]`; wrong → box 0, `due_on = today`, `lapses + 1`. A correct answer to an item that is not yet due (extra practice) changes nothing but the counters, so practice can't push items away early; a wrong one still resets it.
 - `isDue(state, today)`: no state (new) or `due_on ≤ today`.
-- Priority (`priority`): due before new; among due, more lapses first, then lower box, then older `due_on`.
+- Priority (`compareByPriority`): due before new; among due, more lapses first, then lower box, then older `due_on`.
 
 ## Sessions (`packages/domain/src/session.ts`)
 
