@@ -62,10 +62,16 @@ describe('CI pipeline', () => {
     const onMain = "if: github.event_name == 'push' && github.ref == 'refs/heads/main'";
     expect(job('deploy')).toContain(onMain);
     expect(job('deploy')).toContain('needs: [check, e2e]');
+    // Shown under the repository's Deployments with the live URL (user, 2026-12-14).
+    expect(job('deploy')).toContain('environment:\n      name: production');
     expect(job('deploy')).toContain('npm run deploy -w @lvs/api');
     expect(job('deploy')).toContain('cancel-in-progress: false');
     expect(job('release')).toContain(onMain);
     expect(job('release')).toContain('needs: [android, deploy]');
+    // The app's Upgrade button downloads releases/latest/download/lv-espanol.apk (platform.ts).
+    expect(job('release')).toContain(
+      'gh release create "v1.${{ github.run_number }}" lv-espanol.apk',
+    );
     expect(job('release')).toContain('gh release create');
     expect(job('release')).toContain('contents: write');
   });

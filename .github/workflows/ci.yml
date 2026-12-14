@@ -172,6 +172,10 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Listed under the repository's Deployments, linked to the live site (user, 2026-12-14).
+    environment:
+      name: production
+      url: ${{ vars.API_BASE || 'https://lv-spanish.lv-api.workers.dev' }}
     # Runs only where the Cloudflare secrets exist (OPEN_QUESTIONS Q4).
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

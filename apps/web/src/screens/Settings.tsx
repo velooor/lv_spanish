@@ -1,5 +1,5 @@
 /** Version and, in the Android app only, the Upgrade button (R12). */
-import { RELEASES_URL, usePlatform } from '../platform.ts';
+import { LATEST_APK_URL, usePlatform } from '../platform.ts';
 
 export const Settings = () => {
   const p = usePlatform();
@@ -12,12 +12,15 @@ export const Settings = () => {
         </p>
         {p.native ? (
           <>
-            <p className="muted">Новая версия выходит после каждого обновления на GitHub.</p>
+            <p className="muted">
+              Кнопка скачивает последнюю версию (APK); откройте файл, чтобы установить её поверх
+              этой.
+            </p>
             <button
               type="button"
               className="btn wide"
               onClick={() => {
-                p.open(RELEASES_URL);
+                p.open(LATEST_APK_URL);
               }}
             >
               Обновить приложение

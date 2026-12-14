@@ -13,7 +13,8 @@
   "dependencies": {
     "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.7.1",
-    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/onest": "^5.3.2",
     "@lvs/domain": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   appId: 'dev.lvspanish.app',
   appName: 'Español en marcha',
   webDir: 'dist-android',
-  android: { backgroundColor: '#141a2e' },
+  android: { backgroundColor: '#070a12' },
 };
 
 export default config;

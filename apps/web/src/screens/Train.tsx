@@ -1,12 +1,14 @@
 /** Training (R5, R6): topic chip, mode pills, one exercise at a time, then a summary. */
 import { type Answer, type Mode, MODES, type Session } from '@lvs/domain';
 import { useCallback, useState } from 'react';
+import { isGo, useKeys } from '../keys.ts';
 import { type Topic, useApi } from '../api.ts';
 import { ExerciseView } from '../exercises/ExerciseView.tsx';
 import { usePlatform } from '../platform.ts';
 import { useToast } from '../toast.tsx';
 import { useAsync } from '../useAsync.ts';
 import { MODE_LABELS, readMode, readTopics, saveMode, saveTopics } from './prefs.ts';
+import { type Mark, Runway } from './Runway.tsx';
 import { TopicPicker } from './TopicPicker.tsx';
 
 /** Stored topics that still exist; on the very first open, the first topic (R5). */
@@ -23,6 +25,20 @@ export const Train = () => {
   const [selected, setSelected] = useState<number[] | null>(() => readTopics(platform));
   const [mode, setMode] = useState<Mode>(() => readMode(platform));
   const [picking, setPicking] = useState(false);
+  const pickMode = (m: Mode) => {
+    setMode(m);
+    saveMode(platform, m);
+  };
+  // Keyboard (R15): [ and ] switch the mode, T opens the topics.
+  useKeys((e) => {
+    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+      const next = MODES[MODES.indexOf(mode) + (e.code === 'BracketRight' ? 1 : -1)];
+      if (next) pickMode(next);
+    } else if (e.code === 'KeyT' && topics && topics.length > 0) {
+      e.preventDefault();
+      setPicking(true);
+    }
+  });
 
   if (error) return <p className="error">Не удалось загрузить темы: {error}</p>;
   if (!topics) return <p className="muted">Загрузка…</p>;
@@ -49,6 +65,9 @@ export const Train = () => {
           }}
         >
           {ids.length === topics.length && topics.length > 1 ? 'Все темы' : names.join(', ')} ▾
+          <kbd className="key" aria-hidden="true">
+            T
+          </kbd>
         </button>
       </div>
       <div className="pills" role="group" aria-label="Режим">
@@ -59,8 +78,7 @@ export const Train = () => {
             className="pill"
             aria-pressed={mode === m}
             onClick={() => {
-              setMode(m);
-              saveMode(platform, m);
+              pickMode(m);
             }}
           >
             {MODE_LABELS[m]}
@@ -68,6 +86,7 @@ export const Train = () => {
         ))}
       </div>
       <SessionView key={`${ids.join(',')}:${mode}`} topics={ids} mode={mode} />
+      <KeysLegend />
       {picking && (
         <TopicPicker
           topics={topics}
@@ -117,9 +136,19 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
   );
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState({ right: 0, total: 0 });
+  const [marks, setMarks] = useState<(Mark | undefined)[]>([]);
+  const mark = (i: number, m: Mark, keep = false) => {
+    setMarks((all) => {
+      if (keep && all[i]) return all;
+      const next = [...all];
+      next[i] = m;
+      return next;
+    });
+  };
 
   const onAnswers = useCallback(
     (answers: Answer[]) => {
+      mark(index, answers.every((a) => a.correct) ? 'ok' : 'bad');
       setScore((s) => ({
         right: s.right + answers.filter((a) => a.correct).length,
         total: s.total + answers.length,
@@ -128,11 +157,12 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
         toast(`Ответ не сохранён: ${e instanceof Error ? e.message : String(e)}`, 'bad');
       });
     },
-    [api, platform, toast],
+    [api, platform, toast, index],
   );
   const onNext = useCallback(() => {
+    mark(index, 'seen', true);
     setIndex((i) => i + 1);
-  }, []);
+  }, [index]);
 
   if (error) return <p className="error">Не удалось собрать занятие: {error}</p>;
   if (!session) return <p className="muted">Собираю занятие…</p>;
@@ -153,18 +183,35 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
       {session.practice && index === 0 && (
         <p className="muted">На сегодня всё повторено — это дополнительная практика.</p>
       )}
-      <div
-        className="progress"
-        role="progressbar"
-        aria-valuenow={index}
-        aria-valuemax={exercises.length}
-      >
-        <span style={{ width: `${String((index / exercises.length) * 100)}%` }} />
-      </div>
+      <Runway total={exercises.length} index={index} marks={marks} />
       <ExerciseView key={index} exercise={current} onAnswers={onAnswers} onNext={onNext} />
     </>
   );
 };
+
+/** The keys of a session, under the exercise (web only: hidden in the Android app). */
+const KeysLegend = () => (
+  <p className="keys-legend" aria-label="Клавиши">
+    <span>
+      <kbd>1–4</kbd>ответ
+    </span>
+    <span>
+      <kbd>Enter</kbd>дальше
+    </span>
+    <span>
+      <kbd>Пробел</kbd>перевернуть
+    </span>
+    <span>
+      <kbd>[ ]</kbd>режим
+    </span>
+    <span>
+      <kbd>T</kbd>темы
+    </span>
+    <span>
+      <kbd>← →</kbd>разделы
+    </span>
+  </p>
+);
 
 const Summary = ({
   score,
@@ -172,19 +219,32 @@ const Summary = ({
 }: {
   score: { right: number; total: number };
   onAgain: () => void;
-}) => (
-  <div className="card done-card">
-    <h2>¡Muy bien!</h2>
-    {score.total > 0 && (
-      <>
-        <div className="big-number">
-          {score.right}/{score.total}
-        </div>
-        <p className="muted">правильных ответов</p>
-      </>
-    )}
-    <button type="button" className="btn" onClick={onAgain}>
-      Ещё занятие
-    </button>
-  </div>
-);
+}) => {
+  // Keyboard (R15): Enter starts another session.
+  useKeys((e) => {
+    if (isGo(e, 'Enter')) {
+      e.preventDefault();
+      onAgain();
+    }
+  });
+  return (
+    <div className="card done-card">
+      <h2>¡Muy bien!</h2>
+      {score.total > 0 && (
+        <>
+          <div className="big-number">
+            {score.right}
+            <span className="of">/{score.total}</span>
+          </div>
+          <p className="muted">правильных ответов</p>
+        </>
+      )}
+      <button type="button" className="btn" onClick={onAgain}>
+        Ещё занятие
+        <kbd className="key" aria-hidden="true">
+          Enter
+        </kbd>
+      </button>
+    </div>
+  );
+};

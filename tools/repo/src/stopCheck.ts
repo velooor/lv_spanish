@@ -13,6 +13,11 @@ import { basename, join } from 'node:path';
 export const CODE = ['apps', 'packages', 'tools', '.claude/hooks'];
 export const DOCS = ['docs', 'README.md'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'out', 'build']);
+/**
+ * Tracked files that `cap sync` rewrites on every push (push-preview hook) with the same content:
+ * generated, never edited by hand, so never "code changed" (2026-12-14).
+ */
+export const GENERATED = new Set(['capacitor.build.gradle', 'capacitor.settings.gradle']);
 export const LIMITS: readonly [string, 'lines' | 'bytes', number][] = [
   ['CLAUDE.md', 'lines', 120],
   ['docs/REQUIREMENTS.md', 'bytes', 25_600],
@@ -160,7 +165,7 @@ const walkNewest = (
   } catch {
     return 0;
   }
-  if (!st.isDirectory()) return skip?.(p) ? 0 : st.mtimeMs;
+  if (!st.isDirectory()) return skip?.(p) || GENERATED.has(basename(p)) ? 0 : st.mtimeMs;
   let m = 0;
   for (const e of readdirSync(p)) {
     if (!SKIP_DIRS.has(e) && !e.startsWith('.'))

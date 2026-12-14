@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RELEASES_URL } from '../platform.ts';
+import { LATEST_APK_URL } from '../platform.ts';
 import { fakeApi, fakePlatform, renderWith } from '../testing/fakes.tsx';
 import { Settings } from './Settings.tsx';
 import { Stats } from './Stats.tsx';
@@ -26,6 +26,9 @@ describe('Stats (R8)', () => {
     expect(screen.getByText('76%')).toBeInTheDocument();
     expect(screen.getByText('трудные 1')).toBeInTheDocument();
     expect(screen.getByText('выучено из 4')).toBeInTheDocument();
+    // Words in progress, and how one becomes known (user: "0 known although I clicked a lot").
+    expect(screen.getByText(/в процессе\. Выученным слово становится/)).toBeInTheDocument();
+    expect(screen.getByText(/примерно за\s+неделю/)).toBeInTheDocument();
   });
 
   it('handles no data and errors', async () => {
@@ -46,7 +49,10 @@ describe('Settings (R12)', () => {
     renderWith(<Settings />, fakeApi(), platform);
     expect(screen.getByText('42')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Обновить приложение' }));
-    expect(platform.open).toHaveBeenCalledWith(RELEASES_URL);
+    expect(platform.open).toHaveBeenCalledWith(
+      'https://github.com/velooor/lv_spanish/releases/latest/download/lv-espanol.apk',
+    );
+    expect(LATEST_APK_URL).toMatch(/\/releases\/latest\/download\/lv-espanol\.apk$/);
   });
 
   it('says the web is always current', () => {

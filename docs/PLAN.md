@@ -12,9 +12,10 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] **User** (Q4): Cloudflare login and secrets; D1 `lv_spanish` created, `API_BASE` set — 2026-12-14; `apps/api/src/config.test.ts` pins the Worker and D1 names apart from lv_banking
 - [x] **User** (Q2): `automerge` label and `AUTOMERGE_TOKEN` — 2026-12-14
 - [x] APK signing key generated and stored as secrets on the user's OK (Q5) — 2026-12-14
+- [x] Stop hook also skips the Gradle files `cap sync` regenerates on every push — 2026-12-14
 - [x] Stop hook ignores git-ignored files (no false "code changed" after Android builds); `.env.android` committed — 2026-12-14
 - [x] Push hook also builds and syncs the Android project for Android Studio; Android builds into `dist-android` (user's rule) — 2026-12-14
-- [x] PR #1 merged by automerge — 2026-12-14; its **deploy failed** (malformed `CLOUDFLARE_API_TOKEN`, TROUBLESHOOTING), the user resets the token and the next merge deploys
+- [x] PR #1 merged by automerge — 2026-12-14; its **deploy failed** (malformed `CLOUDFLARE_API_TOKEN`, TROUBLESHOOTING), the user reset the token; PR #2's merge deployed and released `v1.16` — 2026-12-14
 - [ ] **User** (Q2, optional): `ANTHROPIC_API_KEY` for the AI review (not wanted for now, 2026-12-14); the job runs after `check`
 
 ## Phase 1 — Requirements and stack (2026-12-14)
@@ -55,9 +56,22 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Stop hook: rebuild and (re)start the local preview at http://localhost:8788 when work is ready — 2026-12-14
 - [x] End-of-phase review of R0–R13 against the app — 2026-12-14: R0–R12 met on the local preview and in tests; R13 waits for the Cloudflare and signing secrets (Q4, Q5). Gaps found go to the backlog below (word list per topic, the first real deploy check)
 
-## Backlog
+## Phase 7 — After the first release
 
-- After the first deploy: try https://lv-spanish.lv-api.workers.dev and an installed APK end to end
+- [x] Review of the user's first message against REQUIREMENTS and the app — 2026-12-14: every point is covered (admin topics, three JSON kinds, prompts and schemas in the DB with copy buttons, manual word, learn / test both ways / mixed / match from the bank, spaced repetition, dark theme with motion, flag icon, no login, CI/CD with APK release, docs and hooks). One gap: the Upgrade button opened the release page, not the APK
+- [x] Upgrade downloads the newest APK directly; in the Android app links open through the system browser [R12] — 2026-12-14
+- [x] Production checked after the first successful deploy — 2026-12-14: https://lv-spanish.lv-api.workers.dev serves the app (title Español en marcha), `/api/topics`, `/api/prompts` (3 seeded), `/api/schemas`, `/api/stats` answer; release `v1.16` has the signed `lv-espanol.apk` (3.4 MB) and the latest-download link resolves to it
+- [x] Deploys show under the repository's Deployments (environment `production`, live URL) — 2026-12-14
+- [ ] **User**: install the APK on the phone and try Upgrade (needs the APK from this PR's merge)
+
+- [x] Redesign on lv_banking's main points (user: "the visual design is boring"): near-black glass, glow as meaning, Bricolage + Onest, the session runway, a glowing Progress hero with count-up, the floating nav with a gliding highlight [R9] — 2026-12-14; screenshots on phone and desktop
+- [x] Background: the Spanish flag and part of a big EU star ring under a dark filter, web and Android [R9] — 2026-12-14; the flag is the user's waving-flag photo
+- [x] Learning on the keyboard alone (user: "keys only, no choices"): Enter always goes on, Enter on the summary, [ ] modes, T topics with digits/A/Enter, a key legend, hints always on the web [R15] — 2026-12-14
+- [x] Progress explains "0 known": the words in progress and the four-days rule [R8] — 2026-12-14
+- [x] Keyboard-only web app: number keys, Enter, Space, ← →, Esc, key badges on desktop [R15] — 2026-12-14
+- [x] Icon: the Spanish flag in the ring of EU stars with Ñ; favicon and Android launcher icons regenerated [R10] — 2026-12-14; then no blue background and filling the whole square (user)
+
+## Backlog
 
 - Offline mode (cache words, queue answers) [R0 says online only for now]
 - Typed answers (write the word, not only choose)
@@ -65,3 +79,5 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - Stats charts over time
 - Undo an import
 - Pronunciation (speech synthesis `es-ES`)
+- Swipe between screens and pull to refresh, as in lv_banking (not part of the 2026-12-14 redesign)
+- Settings: say whether a newer APK exists (compare with GitHub's latest release) before offering Upgrade
