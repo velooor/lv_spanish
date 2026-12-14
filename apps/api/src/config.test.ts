@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// wrangler.jsonc allows comments; strip whole-line ones before parsing.
+// wrangler.jsonc allows comments and trailing commas (Prettier writes them); strip both.
 const config = JSON.parse(
   readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8')
     .split('\n')
     .filter((l) => !l.trim().startsWith('//'))
-    .join('\n'),
+    .join('\n')
+    .replace(/,(\s*[}\]])/g, '$1'),
 ) as {
   name: string;
   assets: { directory: string; run_worker_first: string[] };
