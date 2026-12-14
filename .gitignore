@@ -1,0 +1,36 @@
+# deps & builds
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# local env (no secrets are expected in this learning app, but keep env files local)
+.env
+.env.*
+!.env.example
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# claude local
+.claude/settings.local.json
+.claude/hooks/.last-check
+
+# local-only: retired files and scratch data
+/archive/
+/data/
+
+# Playwright output, once there are browser tests
+test-results/
+playwright-report/
+
+# Pasted screenshots at the repo root; app images live under apps/.
+/*.png
+/*.jpg
+/*.jpeg
+/*.heic

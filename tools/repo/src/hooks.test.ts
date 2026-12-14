@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { isMergeAction, mergeGuardOutput } from './mergeGuard.ts';
+import { rememberOutput, REMINDER } from './remember.ts';
+import { stopCheck, type Run, type StopDeps } from './stopCheck.ts';
+
+describe('remember hook', () => {
+  it('adds the reminder only for remember-style prompts', () => {
+    const out = JSON.parse(rememberOutput('{"prompt":"From now on use tabs"}')) as {
+      hookSpecificOutput: { additionalContext: string };
+    };
+    expect(out.hookSpecificOutput.additionalContext).toBe(REMINDER);
+    expect(rememberOutput('{"prompt":"add a button"}')).toBe('');
+    expect(rememberOutput('{}')).toBe('');
+    expect(rememberOutput('not json')).toBe('');
+  });
+});
+
+/** A fake world: mtimes per path (newest wins), command results, a stamp. */
+const world = (over: {
+  times?: Record<string, number>;
+  since?: number | undefined;
+  results?: Record<string, Run>;
+  measure?: number;
+  env?: Record<string, string>;
+}) => {
+  const calls: string[] = [];
+  let touched = 0;
+  const times = over.times ?? {};
+  const d: StopDeps = {
+    root: '/nonexistent-root',
+    newest: (rel, skip) =>
+      Math.max(
+        0,
+        ...Object.entries(times)
+          .filter(([p]) => p === rel || p.startsWith(`${rel}/`))
+          .filter(([p]) => !skip?.(p))
+          .map(([, t]) => t),
+      ),
+    lastCheck: () => ('since' in over ? over.since : 100),
+    touch: () => {
+      touched++;
+    },
+    measure: () => over.measure ?? 1,
+    run: (cmd, args) => {
+      const key = `${cmd} ${args.join(' ')}`;
+      calls.push(key);
+      return over.results?.[key] ?? { status: 0, out: '' };
+    },
+    env: over.env ?? {},
+  };
+  return { d, calls, touched: () => touched };
+};
+
+describe('stop-check hook', () => {
+  it('stamps on first run and is silent when nothing changed', () => {
+    const first = world({ since: undefined });
+    expect(stopCheck('{}', first.d)).toBe('');
+    expect(first.touched()).toBe(1);
+    const quiet = world({ times: { 'apps/web/src/a.ts': 50 } });
+    expect(stopCheck('{}', quiet.d)).toBe('');
+    expect(quiet.calls).toEqual([]);
+  });
+
+  it('blocks when code changed without docs or tests, and when tests fail', () => {
+    const w = world({
+      times: { 'apps/web/src/a.ts': 200 },
+      results: { 'npm test': { status: 1, out: 'boom' } },
+    });
+    const out = JSON.parse(stopCheck('{}', w.d)) as { decision: string; reason: string };
+    expect(out.decision).toBe('block');
+    expect(out.reason).toContain('Unit tests fail');
+    expect(out.reason).toContain('boom');
+    expect(out.reason).toContain('docs/ did not');
+    expect(out.reason).toContain('no test did');
+  });
+
+  it('passes when code, tests and docs moved together', () => {
+    const w = world({
+      times: { 'apps/web/src/a.ts': 200, 'apps/web/src/a.test.ts': 200, 'docs/PLAN.md': 200 },
+    });
+    expect(stopCheck('{}', w.d)).toBe('');
+    expect(w.calls).toEqual(['npm test']);
+    expect(w.touched()).toBe(1);
+  });
+
+  it('only warns the second time (never loops) and flags size limits', () => {
+    const w = world({ times: { 'CLAUDE.md': 200 }, measure: 999 });
+    const out = JSON.parse(stopCheck('{"stop_hook_active":true}', w.d)) as {
+      systemMessage: string;
+    };
+    expect(out.systemMessage).toBe(
+      'Stop check (still open): CLAUDE.md is over 120 lines: move details to docs/.',
+    );
+    expect(w.touched()).toBe(1);
+  });
+
+  it('rebuilds a registered build when its sources are newer, and reports a failure', () => {
+    const builds = [{ out: 'apps/web/dist/index.html', src: ['apps/web/src'], workspace: 'web' }];
+    const w = world({
+      times: {
+        'apps/web/dist/index.html': 150,
+        'apps/web/src/x.tsx': 160,
+        'apps/web/src/x.test.tsx': 160,
+        'docs/a.md': 160,
+      },
+      results: { 'npm run build --workspace web': { status: 1, out: 'vite error' } },
+    });
+    expect(stopCheck('{}', w.d, builds)).toContain(
+      'automatic rebuild of apps/web/dist/index.html failed',
+    );
+    const fresh = world({
+      times: { 'apps/web/dist/index.html': 170, 'apps/web/src/x.tsx': 160, 'docs/a.md': 160 },
+    });
+    expect(stopCheck('{}', fresh.d, builds)).not.toContain('rebuild');
+  });
+
+  it('skips headless AI runs', () => {
+    const w = world({ times: { 'apps/a.ts': 200 }, env: { HEADLESS_AI_RUN: '1' } });
+    expect(stopCheck('bad json', w.d)).toBe('');
+  });
+});
+
+describe('merge guard hook (only the user sets automerge, 2026-12-13)', () => {
+  it('blocks labelling a PR automerge and merging, in any spelling', () => {
+    expect(isMergeAction('gh pr edit 24 --add-label automerge')).toBe(true);
+    expect(isMergeAction('gh pr merge 24 --merge')).toBe(true);
+    expect(isMergeAction('gh api repos/o/r/issues/24/labels -f "labels[]=automerge"')).toBe(true);
+    expect(isMergeAction('gh api -X PUT repos/o/r/pulls/24/merge')).toBe(true);
+  });
+
+  it('lets ordinary PR work through', () => {
+    expect(isMergeAction('gh pr edit 24 --title "x" --body-file pr.md')).toBe(false);
+    expect(isMergeAction('gh pr view 24 --json labels')).toBe(false);
+    expect(isMergeAction('npx vitest run tools/repo/src/automerge.test.ts')).toBe(false);
+    expect(isMergeAction('git merge origin/main')).toBe(false);
+  });
+
+  it('ignores commands that only mention these words in quotes or a here-document', () => {
+    expect(
+      isMergeAction('git commit -m "docs: never run gh pr merge or add-label automerge"'),
+    ).toBe(false);
+    expect(isMergeAction("python3 - <<'EOF'\nx = 'gh pr merge 1'\nEOF")).toBe(false);
+    expect(isMergeAction("cat > a.md <<'EOF'\ngh pr edit 1 --add-label automerge\nEOF")).toBe(
+      false,
+    );
+  });
+
+  it('answers with a deny decision, or nothing', () => {
+    const out = JSON.parse(
+      mergeGuardOutput('{"tool_input":{"command":"gh pr edit 1 --add-label automerge"}}'),
+    ) as { hookSpecificOutput: { permissionDecision: string } };
+    expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
+    expect(mergeGuardOutput('{"tool_input":{"command":"ls"}}')).toBe('');
+    expect(mergeGuardOutput('not json')).toBe('');
+  });
+});

@@ -1,0 +1,39 @@
+# Troubleshooting history
+
+Look here **before** solving a problem, and add an entry **after** solving anything non-obvious. One entry per problem, newest first within its area. Each entry follows this shape:
+
+> **Symptom** (what you see, with the error text if there is one) · **Cause** · **Fix** (where the fix lives) · date
+
+Keep entries short. If a fix became a rule, link the rule instead of repeating it. Entries dated before 2026-12-14 were learned in lv_banking and still apply to this setup.
+
+## Git and GitHub
+
+- **A lefthook pre-push command never runs (`○ no matching push files`).** · Lefthook 2.3 skips pre-push commands when it finds no new pushed files. · Rules that must always run go in the tracked `.githooks/pre-push` before `lefthook run pre-push` (`core.hooksPath=.githooks`, `no_auto_install: true`). Test hooks against a throwaway bare remote in the scratchpad, not `--dry-run` alone. · 2026-12-11
+- **CI can't find a new file that exists locally.** · An unanchored `.gitignore` rule (e.g. `archive/`) also ignored a source folder of the same name. · Root-anchor scratch rules (`/archive/`, `/data/`). Check with `git status --ignored` before pushing new folders. · 2026-12-11
+- **Automerge fails with HTTP 403 or "Could not resolve to a Repository".** · The fine-grained `AUTOMERGE_TOKEN` lacked access (repository not selected, Actions read, or Workflows write when the PR changes `.github/workflows`). · Token on this repository only: Contents, Pull requests and Workflows read/write, Actions read. Runs started by a finished CI use `main`'s copy of `automerge.yml`; re-adding the label runs the pull request's copy. · 2026-12-12
+- **`gh` commands fail outside the repo folder** (e.g. `gh secret set`). · `gh` reads the repository from the current folder. · Add `-R <owner>/lv_spanish`. · 2026-12-12
+- **`Host key verification failed` when testing the GitHub SSH login through `!`.** · No TTY, so ssh can't ask to accept the key. · `ssh-keyscan -t ed25519 github.com`, compare its fingerprint with GitHub's published one, then append to `~/.ssh/known_hosts`. · 2026-12-11
+
+## Tooling, lint and TypeScript
+
+- **ESLint `max-lines-per-function` warning blocks a commit** (lefthook runs with `--max-warnings 0`). · Functions grow past 60 lines. · Extract sub-components or helpers. Tests, `testing/**` and `test/**` are exempt. · 2026-12-11
+- **ESLint "file was not found by the project service"** for `.claude/hooks/*.ts`. · No `tsconfig.json` covers the folder. · `.claude/hooks/tsconfig.json`, which also runs in the `@lvs/repo-tools` typecheck. · 2026-12-11
+- **`no-useless-assignment` on `let x = ''` before a `try`.** · The initial value is never read. · Declare `let x: string;` and assign it in both branches. · 2026-12-11
+- **`npm install -D x --workspace <new>` printed success but added nothing.** · npm didn't know the new workspace folder yet. · Run a plain `npm install` once after creating the folder, then add the dependency with `-w`. · 2026-12-11
+- **zod 4: a `.default()` field fills itself into every `.partial()` patch.** · `Schema.partial()` keeps defaults, so a patch that leaves the field out resets it. · Build the patch schema from the shape without defaults, and pin it with a test. · 2026-12-14
+
+## Running TypeScript directly
+
+- **Need a hook or CLI without a build step.** · Node 22.18+ strips types by default. · Run `node file.ts`. Imports between such files use the `.ts` extension, so the tsconfig needs `allowImportingTsExtensions` and `erasableSyntaxOnly` (see `tools/repo/tsconfig.json`). · 2026-12-11
+
+## Tests
+
+- **"Tests 58 passed" while whole files failed to load.** · A file that fails to import counts under `Test Files … failed` and adds no tests. · When filtering Vitest output, grep for `Test Files|FAIL` as well as `Tests`. After deleting a file, grep for its imports. · 2026-12-11
+- **A formatted string "equals" yet `toBe` fails.** · `Intl` puts a non-breaking space (U+00A0) in numbers and currencies. Testing Library's text queries normalise it; plain `toBe` does not. · Compare with `.replace(/\s/g, ' ')`, or use `getByText`. · 2026-12-11
+- **`as HTMLButtonElement` flagged as an unnecessary cast** in tests. · Use the generic query: `getByRole<HTMLButtonElement>('button', …)`. · 2026-12-11
+
+## Browser and screenshots
+
+- **Playwright: "Executable doesn't exist … chrome-headless-shell".** · The browser build wasn't downloaded for the installed Playwright version. · `npx playwright install chromium-headless-shell`. · 2026-12-12
+- **The headless Chrome screenshot is cropped or wider than requested** at about 420 px. · Headless Chrome's minimum window width is about 500 px. · Screenshot at 520 px or more, or use Playwright's viewport. · 2026-12-11
+- **A more specific CSS selector silently wins** (a heading renders small or muted). · `.parent p` (0,1,1) beats `.child` (0,1,0). · Scope the rule under the container: `.parent .child`. · 2026-12-11

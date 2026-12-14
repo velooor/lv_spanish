@@ -1,0 +1,17 @@
+# Hooks are .githooks/* (tracked), which call `lefthook run`; never `lefthook install`.
+no_auto_install: true
+
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: '*.{ts,tsx,js,json,md,yml}'
+      run: npx prettier --check {staged_files}
+    lint:
+      glob: '*.{ts,tsx}'
+      run: npx eslint --max-warnings 0 --no-warn-ignored {staged_files}
+pre-push:
+  # Runs from .githooks/pre-push, after protectMain.ts (which lefthook can't run reliably).
+  commands:
+    check:
+      run: npm run typecheck && npm test

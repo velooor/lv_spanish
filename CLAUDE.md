@@ -1,0 +1,70 @@
+# lv_spanish
+
+> **CLAUDE tree** · root · children: [docs](docs/CLAUDE.md), [repo tools](tools/repo/CLAUDE.md) · spec: [docs/](docs/CLAUDE.md)
+
+A personal app for learning Spanish. **The requirements are not written yet**: the user brings them in a new session, and they go into `docs/REQUIREMENTS.md` and `docs/PLAN.md` before any app code. The working setup (rules, hooks, CI) was carried over from lv_banking on 2026-12-14, **without the security parts**: this is a learning app, so there is no data guard, auth or privacy machinery (user's rule, 2026-12-14).
+
+## Start every task here
+
+1. Read `docs/PLAN.md` and find the item. If it isn't there, add it first. Big changes need a plan first: `docs/WORKFLOW.md` §5.
+2. Read the requirement in `docs/REQUIREMENTS.md` and the doc for the area (index: `docs/CLAUDE.md`).
+3. Find the twin: copy the closest existing element, and grep its classes so the new one joins every rule.
+4. When finished, tick the item in `docs/PLAN.md` with a dated note, **in the same commit** as the work.
+5. If you're blocked on the user, write it in `docs/OPEN_QUESTIONS.md` and continue with other work.
+
+## How we work (details: `docs/WORKFLOW.md`, user's rules carried from lv_banking)
+
+- **The user's direct decisions beat the imported principles.** Conflicts and their resolutions are in `docs/WORKFLOW.md` § Precedence.
+- **The docs are the only memory.** Every code change updates the matching doc in the same session. Grep for old wording so nothing contradicts. One place per fact. Dates are absolute.
+- **Problems: look before you solve.** On any error or odd behaviour, first search `docs/TROUBLESHOOTING.md`. After solving something non-obvious, add an entry (symptom → cause → fix → date).
+- **"Remember" / "from now on" / "never again"** means saving it in the project: the right `CLAUDE.md` (how to work), the matching `docs/` file (how the app behaves), or a hook (must happen automatically). Say in one line where it was saved.
+- **Removed on request stays removed:** record it with the date.
+- **CLAUDE tree:** every code folder has a `CLAUDE.md`. Line 3 links its parent, and the parent links back. Local files say only what's true there and point to `docs/`.
+- **Before "done":** run fast checks while working. Run the full checks once, in the background (`tools/repo/heavy_checks.sh`). Look at a screenshot after visible changes, rebuild after code changes, then answer briefly: what changed, how it was checked, what wasn't done.
+- **Push without asking:** push each ready change to its pull request (one open at a time; check it is still open first). The user merges.
+- **Deploying:** production only on the user's direct order, never as part of finishing a task. Until the requirements name the app and its hosting, there is nothing to deploy (`docs/WORKFLOW.md` §9).
+- **Watch CI in the background, without tokens:** after every push run `node tools/repo/src/ci.ts --wait` with `run_in_background` and carry on; never poll or sleep-loop. It reports when the run ends; fix any red job and push again.
+- **Batch:** when several points are listed, do them all and answer point by point.
+
+## Enforced automatically
+
+- `UserPromptSubmit` hook `.claude/hooks/remember.ts`: the "remember" reminder.
+- `PreToolUse` hook `.claude/hooks/merge-guard.ts`: blocks Claude from labelling `automerge` or merging, even on request; only the user does.
+- `Stop` hook `.claude/hooks/stop-check.ts`, when code changed:
+  - runs the tests;
+  - requires docs and tests to have changed too;
+  - checks size limits (this file ≤ 120 lines);
+  - stages new files (`.gitignore` decides what stays local);
+  - rebuilds registered build outputs (none yet).
+- Git: lefthook pre-commit (format, lint) and pre-push (refuses pushes to `main`, then typecheck and tests).
+- `tools/repo/src/claudeTree.test.ts` (the CLAUDE tree) and `ci.test.ts` (pipeline shape). ESLint with zero warnings, strict TypeScript, coverage gates.
+
+## Repo map
+
+| Path         | What                                                          | May import        |
+| ------------ | ------------------------------------------------------------- | ----------------- |
+| `tools/repo` | Repo tooling: hooks logic, CI watcher, AI review, tree check  | node built-ins    |
+| `docs/`      | Plan, requirements, workflow, troubleshooting, standards      | —                 |
+| `apps/*`     | Apps, once the requirements say which (each gets a CLAUDE.md) | `packages/*`      |
+| `packages/*` | Shared code, e.g. a pure `domain` package                     | per its CLAUDE.md |
+
+## Commands (npm workspaces, Node 22)
+
+```sh
+npm install                         # all workspaces (+ git hooks: core.hooksPath=.githooks)
+npm test                            # vitest, all projects
+npm run check                       # format + lint + typecheck + tests with coverage gates (what CI runs)
+npm run build                       # every workspace that has a build
+npx vitest run <file>               # one test file (fast check while working)
+node tools/repo/src/ci.ts --wait    # watch the pipeline of HEAD (after a push)
+bash tools/repo/heavy_checks.sh <dir outside repo> [delay]   # background full checks
+```
+
+## Non-negotiables (full list: `docs/CODING_STANDARDS.md`)
+
+- **Tests come with the code.** A bug fix brings a test that fails without it. No network in tests. Coverage ≥ 80 % overall (≥ 90 % for a domain package), never lowered.
+- **A pure core:** learning rules (scheduling, scoring, progress) live in pure functions with "today" passed in, so they are testable.
+- **Validate at the edges** (input, stored data, external feeds). Never use `any`.
+- **Git:** Conventional Commits on feature branches. Never `--no-verify` or `git add -f`. `main` changes only through pull requests; the user merges or labels `automerge`, Claude never does. **PR title** is a plain sentence of what changes for the user (no `feat:` prefix); the body fills every section of `.github/pull_request_template.md`. `docs/WORKFLOW.md` §9.
+- KISS and SOLID: few dependencies; inject side effects; CLIs are `main(argv, deps)`; atomic writes (`CODING_STANDARDS.md` §8–10).
+- **No security work** (user's rule, 2026-12-14): don't add auth, allowlists, data guards or privacy checks unless the user asks.

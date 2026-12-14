@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tracked hook (core.hooksPath=.githooks, set by `npm install`). Lefthook skips pre-push
+# commands when it sees no new pushed files, so the main-branch rule runs here first, always.
+refs=$(cat)
+printf '%s\n' "$refs" | node tools/repo/src/protectMain.ts || exit 1
+printf '%s\n' "$refs" | exec node_modules/.bin/lefthook run pre-push "$@"

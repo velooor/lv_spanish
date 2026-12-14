@@ -1,0 +1,73 @@
+name: Automerge
+
+# Merges a pull request labelled `automerge` once CI has passed on its latest commit (user,
+# 2026-12-12). Branch protection's own auto-merge needs GitHub Pro for a private repository.
+# Runs when CI finishes and when the label is added, so either order works. The user still
+# decides what merges, by adding the label; Claude never merges.
+# The merge uses AUTOMERGE_TOKEN (the user's fine-grained token: Contents, Pull requests and
+# Workflows read and write, Actions read; Workflows because a PR may change these files): a merge made with the built-in
+# GITHUB_TOKEN would not start the CI run on main (which will deploy once there is an app). Without the secret: no merge.
+# Pinned by tools/repo/src/automerge.test.ts; docs/WORKFLOW.md § Automerge.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'automerge')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: automerge-${{ github.event.workflow_run.head_branch || github.head_ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Merge when labelled and green
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          REPO: ${{ github.repository }}
+          # Event values go through env, never into the script text.
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.head_ref }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "AUTOMERGE_TOKEN is not set: nothing merged."
+            exit 0
+          fi
+          # Each step names itself, so a refused call shows which permission is missing.
+          echo "Finding the open PR for $BRANCH"
+          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state open --json number -q '.[0].number')
+          if [ -z "$pr" ]; then echo "No open pull request for this branch."; exit 0; fi
+          echo "Reading PR #$pr"
+          read -r sha labelled draft < <(gh pr view "$pr" -R "$REPO" --json headRefOid,labels,isDraft \
+            -q '[.headRefOid, ([.labels[].name] | index("automerge") != null), .isDraft] | @tsv')
+          if [ "$labelled" != "true" ] || [ "$draft" = "true" ]; then
+            echo "PR #$pr is not labelled automerge (or is a draft): nothing merged."
+            exit 0
+          fi
+          # CI must have passed on the PR's latest commit, not an older one.
+          echo "Reading CI on $sha"
+          ci=$(gh run list -R "$REPO" --workflow CI --commit "$sha" --event pull_request --limit 1 \
+            --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
+          if [ "$ci" != "completed success" ]; then
+            echo "CI on $sha is '$ci': waiting for it to pass."
+            exit 0
+          fi
+          # The REST merge needs only Contents and Pull requests: the gh CLI's merge also reads each
+          # commit's check details, which a fine-grained token cannot be granted. `sha` makes
+          # GitHub refuse if a newer commit arrived meanwhile.
+          echo "Merging PR #$pr"
+          if ! out=$(gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=merge -f sha="$sha" 2>&1); then
+            echo "GitHub refused the merge: $out"
+            echo "The token needs Contents, Pull requests and Workflows read and write, and Actions read."
+            exit 1
+          fi
+          echo "Merged PR #$pr at $sha."

@@ -1,0 +1,84 @@
+name: CI
+
+# Every pull request and every push to main runs the pipeline, cheapest stage first:
+# check (format, lint, typecheck, tests + coverage gates, build) → AI review (pull requests only).
+# Browser flows, an app build and a deploy join here once the requirements name the app
+# (docs/PLAN.md). Pinned by tools/repo/src/ci.test.ts; docs/WORKFLOW.md § CI/CD describes it.
+on:
+  # Feature branches are checked through their pull request only, so a commit is checked once.
+  push:
+    branches: [main]
+  pull_request:
+  # Run by hand from the Actions tab: pick one job; the jobs it needs run with it.
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run (its prerequisites run too)
+        type: choice
+        default: all
+        options: [all, check, ai-review]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # A newer push to the same branch cancels this job (per job; main never cancels).
+    concurrency:
+      group: ci-check-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","check"]'), inputs.job)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+
+  ai-review:
+    # A newer push to the same branch cancels this job (per job; main never cancels).
+    concurrency:
+      group: ci-ai-review-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    # Once per pull request commit; the merge to main was already reviewed in its PR. By hand,
+    # it reviews the branch against main.
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","ai-review"]'), inputs.job))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Runs only where the repository has the ANTHROPIC_API_KEY secret.
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Review the change
+        if: env.ANTHROPIC_API_KEY != ''
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          if [ -z "$BASE_SHA" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            BASE_SHA=$(git merge-base origin/main HEAD)
+            export BASE_SHA
+          fi
+          node tools/repo/src/aiReview.ts
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - uses: actions/upload-artifact@v4
+        if: always() && env.ANTHROPIC_API_KEY != ''
+        with:
+          name: ai-review
+          path: ai-review.md
+          retention-days: 28

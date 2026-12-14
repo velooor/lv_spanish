@@ -1,0 +1,3 @@
+#!/bin/sh
+# Tracked hook (core.hooksPath=.githooks): the checks themselves live in lefthook.yml.
+exec node_modules/.bin/lefthook run pre-commit "$@"
