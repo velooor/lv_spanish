@@ -1,6 +1,7 @@
 # deps & builds
 node_modules/
 dist/
+dist-android/
 build/
 coverage/
 *.tsbuildinfo
@@ -10,6 +11,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# The APK's API base: a public URL, no secret (apps/web/CLAUDE.md)
+!apps/web/.env.android
 
 # os / editors
 .DS_Store

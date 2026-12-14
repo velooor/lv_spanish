@@ -6,6 +6,10 @@ import { renderWith } from './testing/fakes.tsx';
 describe('App', () => {
   it('opens training by default and follows the hash', async () => {
     renderWith(<App />);
+    expect(screen.getByRole('link', { name: 'Español en marcha' })).toHaveAttribute(
+      'href',
+      '#/train',
+    );
     expect(screen.getByRole('link', { name: /Учить/ })).toHaveAttribute('aria-current', 'page');
     await screen.findByText('Здесь пока нечего учить');
     for (const [hash, heading] of [

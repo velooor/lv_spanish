@@ -90,7 +90,7 @@ const buildProblems = (d: StopDeps, builds = BUILDS): string[] =>
   });
 
 /** Starts the preview unless it already answers; returns the line for the user. */
-const ensurePreview = (d: StopDeps): string => {
+export const ensurePreview = (d: Pick<StopDeps, 'run' | 'start'>): string => {
   const up = d.run('curl', ['-sf', '-o', '/dev/null', `${PREVIEW_URL}/api/topics`], 5_000);
   if (up.status === 0) return `Local preview (up to date): ${PREVIEW_URL}`;
   d.start('npm', ['run', 'preview']);
@@ -129,7 +129,31 @@ export const stopCheck = (stdin: string, d: StopDeps, builds = BUILDS): string =
   return JSON.stringify({ decision: 'block', reason: `Stop check: ${problems.join('\n\n')}` });
 };
 
-const walkNewest = (p: string, skip?: (path: string) => boolean): number => {
+/**
+ * Paths git ignores (absolute, folders without the trailing slash): build output, Gradle and IDE
+ * files, local env. They change on every local build, so they are never "code changed" (2026-12-14).
+ */
+export const gitIgnored = (root: string): Set<string> => {
+  const r = spawnSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  if (r.status !== 0) return new Set();
+  return new Set(
+    r.stdout
+      .split('\0')
+      .filter(Boolean)
+      .map((f) => join(root, f.replace(/\/$/, ''))),
+  );
+};
+
+const walkNewest = (
+  p: string,
+  skip?: (path: string) => boolean,
+  ignored: Set<string> = new Set(),
+): number => {
+  if (ignored.has(p)) return 0;
   let st;
   try {
     st = statSync(p);
@@ -139,39 +163,43 @@ const walkNewest = (p: string, skip?: (path: string) => boolean): number => {
   if (!st.isDirectory()) return skip?.(p) ? 0 : st.mtimeMs;
   let m = 0;
   for (const e of readdirSync(p)) {
-    if (!SKIP_DIRS.has(e) && !e.startsWith('.')) m = Math.max(m, walkNewest(join(p, e), skip));
+    if (!SKIP_DIRS.has(e) && !e.startsWith('.'))
+      m = Math.max(m, walkNewest(join(p, e), skip, ignored));
   }
   return m;
 };
 
-export const realStopDeps = (root: string, stamp: string): StopDeps => ({
-  root,
-  newest: (rel, skip) => walkNewest(join(root, rel), skip),
-  lastCheck: () => {
-    try {
-      return statSync(stamp).mtimeMs;
-    } catch {
-      return undefined;
-    }
-  },
-  touch: () => {
-    try {
-      writeFileSync(stamp, `${new Date().toISOString()}\n`);
-    } catch {
-      /* status writes never throw */
-    }
-  },
-  measure: (rel, unit) => {
-    const f = join(root, rel);
-    return unit === 'bytes' ? statSync(f).size : readFileSync(f, 'utf8').split('\n').length;
-  },
-  run: (cmd, args, timeout) => {
-    const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', timeout });
-    return { status: r.status, out: `${r.stdout}${r.stderr}` };
-  },
-  start: (cmd, args) => {
-    const log = openSync(join(tmpdir(), 'lv_spanish-preview.log'), 'a');
-    spawn(cmd, args, { cwd: root, detached: true, stdio: ['ignore', log, log] }).unref();
-  },
-  env: process.env,
-});
+export const realStopDeps = (root: string, stamp: string): StopDeps => {
+  let ignored: Set<string> | undefined;
+  return {
+    root,
+    newest: (rel, skip) => walkNewest(join(root, rel), skip, (ignored ??= gitIgnored(root))),
+    lastCheck: () => {
+      try {
+        return statSync(stamp).mtimeMs;
+      } catch {
+        return undefined;
+      }
+    },
+    touch: () => {
+      try {
+        writeFileSync(stamp, `${new Date().toISOString()}\n`);
+      } catch {
+        /* status writes never throw */
+      }
+    },
+    measure: (rel, unit) => {
+      const f = join(root, rel);
+      return unit === 'bytes' ? statSync(f).size : readFileSync(f, 'utf8').split('\n').length;
+    },
+    run: (cmd, args, timeout) => {
+      const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', timeout });
+      return { status: r.status, out: `${r.stdout}${r.stderr}` };
+    },
+    start: (cmd, args) => {
+      const log = openSync(join(tmpdir(), 'lv_spanish-preview.log'), 'a');
+      spawn(cmd, args, { cwd: root, detached: true, stdio: ['ignore', log, log] }).unref();
+    },
+    env: process.env,
+  };
+};

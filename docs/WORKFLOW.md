@@ -106,7 +106,7 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 - **One open pull request at a time**, unless the user says otherwise: new work goes onto the open one.
 - **Before every push, check the pull request is still open** (`gh pr view N --json state`). If it was merged, branch fresh from `origin/main` and open a new one; never push onto a merged branch.
 - **Deploying: CI does it on every merge to `main`** (production Worker + D1 migrations, and a new APK release) (user's rule, 2026-12-14). Claude never deploys by hand and never merges, so production changes only when the user merges.
-- **Showing finished work: the local preview.** `npm run preview` builds the web app and serves app + API with a local D1 at <http://localhost:8788>; the Stop hook (re)starts it when app code changed and checks passed, and prints the URL. Android: `cd apps/web && npx cap sync android && npx cap open android` (needs Android Studio; Q-list in `OPEN_QUESTIONS.md`).
+- **Showing finished work: the local preview, refreshed on every push** by the `push-preview.ts` hook (§11) and when work is ready by the Stop hook. `npm run preview` builds the web app and serves app + API with a local D1 at <http://localhost:8788>; the Stop hook (re)starts it when app code changed and checks passed, and prints the URL. Android: `cd apps/web && npx cap sync android && npx cap open android` (needs Android Studio; Q-list in `OPEN_QUESTIONS.md`).
 - **After every push, watch it:** run `node tools/repo/src/ci.ts --wait` with `run_in_background`, so waiting costs no tokens: never poll, loop on `sleep` or re-run it while it runs; its completion notice wakes the session. If a job is red, read `--log <job>`, fix, push and watch again until it's green. **The watcher always runs in the background** (never block the session on it), and when its completion notice arrives Claude reports the result per job without being asked (user's rule, 2026-12-14). Never ask the user to paste logs.
 - **"I like it, push"** (or "ship it") means push when ready: heavy checks green, nothing untracked that belongs to the change, a commit message saying what changed and why, then `git push`. Never push red. **"Push now"** means push at once; the pipeline is the check.
 
@@ -122,10 +122,10 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 ## 10. CI/CD (`.github/workflows/ci.yml`, pinned by `tools/repo/src/ci.test.ts`)
 
 - **Every pull request and every push to `main` runs the pipeline** (feature-branch pushes are checked through their PR, so a commit is not checked twice). A newer push cancels the older run's jobs, job by job, never on `main`.
-- **Running a job by hand:** Actions → CI → **Run workflow**, pick the branch and a job (`all` runs every job).
+- **Running a job by hand:** Actions → CI → **Run workflow**, pick the branch and a job (`all` runs every job). `check` runs with any job that needs it (e2e, android, ai-review).
 - **Cheapest first:**
   1. `check`: format, lint, typecheck and tests with coverage gates, then the build. Coverage is uploaded `if: always()` and kept for 14 days.
-  2. `ai-review`: pull requests only, so each change is reviewed once.
+  2. `ai-review` (after `check`): pull requests only, so each change is reviewed once, and a red build is never reviewed. It does nothing until the `ANTHROPIC_API_KEY` secret exists (not wanted for now, user 2026-12-14).
   3. `e2e` (after `check`): builds the web app and runs the Playwright smoke test (`apps/web/e2e/`) against a real local Worker with a fresh D1 on port 8790.
   4. `android` (after `check`): `vite build` + `cap sync`, then a **signed release APK** when the `ANDROID_KEYSTORE_*` secrets exist (Q5), otherwise a debug APK. The APK is kept as the `apk` artifact for 14 days (try a PR's build from there). Version `1.<run number>`.
   5. **On every push to `main`** (a merge; user's rule, 2026-12-14): `deploy` (after `check` + `e2e`) applies D1 migrations and deploys the Worker with the web build, when the Cloudflare secrets exist (Q4); `release` (after `android` + `deploy`) publishes the signed APK as GitHub Release `v1.<run number>`, marked latest, which the app's Upgrade button opens (R12). Unsigned builds are not released.
@@ -141,8 +141,9 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 ## 11. Hooks (`.claude/hooks/` + `.claude/settings.json`)
 
 - `merge-guard.ts` (`PreToolUse`, Bash): denies merging and `automerge` labelling (logic `mergeGuard.ts`; it ignores quoted text and here-documents, so a commit message or doc edit that only mentions them passes).
+- `push-preview.ts` (`PostToolUse`, Bash): after a real `git push` (not text that mentions it), runs `npm run build -w @lvs/web`, then makes sure <http://localhost:8788> answers (starts `npm run preview` detached if not) and prints the URL; then runs `npm run android -w @lvs/web` (build into `dist-android` with `.env.android`, `cap sync`), so `apps/web/android` is ready to Run in Android Studio. Claude passes both on to the user. Logic `pushPreview.ts` (user's rules, 2026-12-14: every push is checkable on localhost and on Android).
 - `remember.ts` (`UserPromptSubmit`): adds the §2 reminder when the prompt says remember, from now on or never again.
-- `stop-check.ts` (`Stop`): acts only when code changed since the last check (`.claude/hooks/.last-check`, gitignored). It:
+- `stop-check.ts` (`Stop`): acts only when code changed since the last check (`.claude/hooks/.last-check`, gitignored); files git ignores (build output, Gradle, local env) never count. It:
   1. Runs `npm test`.
   2. Requires `docs/` to have changed.
   3. Requires tests to have changed when source did.

@@ -16,6 +16,7 @@
 | `public/flag.svg` | Favicon (R10)                                                           |
 | `assets/*.png`    | Flag icon and splash sources; `npx capacitor-assets generate --android` |
 | `android/`        | Capacitor 8 project (signing + version from CI env, see build.gradle)   |
+| `.env.android`    | The APK's API base (production); CI's `API_BASE` overrides it           |
 | `e2e/`            | Playwright smoke test on a real local Worker + fresh D1 (port 8790)     |
 
 ## Rules
@@ -31,7 +32,8 @@
 npx vitest run apps/web
 npm run build -w @lvs/web   # then the local preview: http://localhost:8788 (docs/WORKFLOW.md §9)
 npm run e2e -w @lvs/web     # browser smoke test (needs the build)
-npm run android -w @lvs/web # build + cap sync; then npx cap open android (needs Android Studio)
+npm run android -w @lvs/web # build into dist-android (API from .env.android) + cap sync; the push hook runs it
+                            # then open apps/web/android in Android Studio and press Run
 ```
 
 ## When this folder changes, also update

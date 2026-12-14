@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { isMergeAction, mergeGuardOutput } from './mergeGuard.ts';
 import { rememberOutput, REMINDER } from './remember.ts';
-import { stopCheck, type Run, type StopDeps } from './stopCheck.ts';
+import { isPush, pushPreview } from './pushPreview.ts';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { realStopDeps, stopCheck, type Run, type StopDeps } from './stopCheck.ts';
 
 describe('remember hook', () => {
   it('adds the reminder only for remember-style prompts', () => {
@@ -184,5 +189,84 @@ describe('merge guard hook (only the user sets automerge, 2026-12-13)', () => {
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
     expect(mergeGuardOutput('{"tool_input":{"command":"ls"}}')).toBe('');
     expect(mergeGuardOutput('not json')).toBe('');
+  });
+});
+
+describe('push-preview hook (user rule, 2026-12-14)', () => {
+  const deps = (results: Record<string, Run> = {}) => {
+    const calls: string[] = [];
+    const started: string[] = [];
+    const d = {
+      run: (cmd: string, args: string[]) => {
+        const key = `${cmd} ${args.join(' ')}`;
+        calls.push(key);
+        return results[key] ?? { status: 0, out: '' };
+      },
+      start: (cmd: string, args: string[]) => {
+        started.push(`${cmd} ${args.join(' ')}`);
+      },
+    };
+    return { d, calls, started };
+  };
+  const input = (command: string) => JSON.stringify({ tool_input: { command } });
+  const probe = 'curl -sf -o /dev/null http://localhost:8788/api/topics';
+
+  it('recognises real pushes only', () => {
+    expect(isPush('git push -q -u origin feat/x')).toBe(true);
+    expect(isPush('git add -A && git commit -m x && git push')).toBe(true);
+    expect(isPush('cd repo; git push origin HEAD')).toBe(true);
+    expect(isPush('git commit -m "then git push"')).toBe(false);
+    expect(isPush("echo 'git push'")).toBe(false);
+    expect(isPush("cat <<'EOF'\ngit push\nEOF")).toBe(false);
+    expect(isPush('git pushx')).toBe(false);
+  });
+
+  it('rebuilds after a push and starts the preview when it is down', () => {
+    const w = deps({ [probe]: { status: 7, out: '' } });
+    const out = JSON.parse(pushPreview(input('git push -q'), w.d)) as { systemMessage: string };
+    expect(w.calls[0]).toBe('npm run build --workspace @lvs/web');
+    expect(w.calls).toContain('npm run android --workspace @lvs/web');
+    expect(out.systemMessage).toContain('Android synced: open apps/web/android in Android Studio');
+    expect(w.started).toEqual(['npm run preview']);
+    expect(out.systemMessage).toContain('Local preview starting: http://localhost:8788');
+  });
+
+  it('reports an up-to-date preview, a failed build, and stays silent otherwise', () => {
+    const up = deps();
+    expect(pushPreview(input('git push'), up.d)).toContain('Local preview (up to date)');
+    expect(up.started).toEqual([]);
+    const broken = deps({
+      'npm run build --workspace @lvs/web': { status: 1, out: 'vite: error' },
+    });
+    expect(pushPreview(input('git push'), broken.d)).toContain(
+      'web build for the local preview failed',
+    );
+    expect(broken.calls).not.toContain(probe);
+    const noAndroid = deps({
+      'npm run android --workspace @lvs/web': { status: 1, out: 'cap: error' },
+    });
+    const failed = JSON.parse(pushPreview(input('git push'), noAndroid.d)) as {
+      systemMessage: string;
+    };
+    expect(failed.systemMessage).toContain('The Android build failed:\ncap: error');
+    expect(pushPreview(input('git status'), up.d)).toBe('');
+    expect(pushPreview('not json', up.d)).toBe('');
+  });
+});
+
+describe('realStopDeps.newest (2026-12-14)', () => {
+  it('ignores what git ignores, so a local Android build is not "code changed"', () => {
+    const root = mkdtempSync(join(tmpdir(), 'stopcheck-'));
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    mkdirSync(join(root, 'apps', 'gen'), { recursive: true });
+    writeFileSync(join(root, '.gitignore'), 'apps/gen/\nlocal.properties\n');
+    writeFileSync(join(root, 'apps', 'code.ts'), 'x');
+    writeFileSync(join(root, 'apps', 'gen', 'out.js'), 'y');
+    writeFileSync(join(root, 'apps', 'local.properties'), 'z');
+    const old = new Date('2026-01-01T00:00:00Z');
+    utimesSync(join(root, 'apps', 'code.ts'), old, old);
+    const deps = realStopDeps(root, join(root, 'stamp'));
+    expect(deps.newest('apps')).toBe(old.getTime());
+    rmSync(root, { recursive: true, force: true });
   });
 });
