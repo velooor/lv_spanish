@@ -18,6 +18,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Tooling, lint and TypeScript
 
+- **A test file "passes" in a filtered summary but the pre-push hook refuses the push** (`FAIL src/config.test.ts`, `SyntaxError: Expected double-quoted property name`). · Prettier writes trailing commas into `.jsonc`, which `JSON.parse` rejects, so the file failed to load; grepping only the `Tests` line hid the `FAIL` line. · Strip trailing commas before parsing (`apps/api/src/config.test.ts`); when filtering vitest output, keep `Test Files` and `FAIL` lines. · 2026-12-14
+
 - **`npx cap …` fails: "The Capacitor CLI requires NodeJS >=24.0.0".** · Capacitor 9 needs Node 24; the repo runs Node 22 (`.nvmrc`). · Stay on Capacitor 8 (`^8.7.1`) until the repo moves to Node 24. · 2026-12-14
 - **A screen test passes locally but fails in CI ("¡Muy bien!" without the score).** · A `useEffect` that reset the score when the session loaded could run after the first answer on a slow runner. · Each session round is its own component keyed by round number, so state starts fresh by remounting (`Train.tsx` `RoundView`). · 2026-12-14
 
