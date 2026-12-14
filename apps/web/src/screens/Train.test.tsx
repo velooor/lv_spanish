@@ -34,6 +34,10 @@ describe('chosenTopics', () => {
   });
 });
 
+/** The summary score, split into "right" and a smaller "/total". */
+const score = (text: string) => (_: string, el: Element | null) =>
+  el?.classList.contains('big-number') === true && el.textContent === text;
+
 describe('Train', () => {
   it('opens the first topic in mixed mode with a learn card, then tests it', async () => {
     const { api } = renderWith(<Train />, withSession([learn, choice]));
@@ -55,7 +59,7 @@ describe('Train', () => {
     expect(screen.getByRole('button', { name: 'дом' })).toHaveClass('bad');
     fireEvent.click(screen.getByRole('button', { name: 'Дальше' }));
     expect(await screen.findByText('¡Muy bien!')).toBeInTheDocument();
-    expect(screen.getByText('0/1')).toBeInTheDocument();
+    expect(screen.getByText(score('0/1'))).toBeInTheDocument();
   });
 
   it('moves on by itself after a right answer and starts another session', async () => {
@@ -65,7 +69,7 @@ describe('Train', () => {
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    expect(await screen.findByText('1/1')).toBeInTheDocument();
+    expect(await screen.findByText(score('1/1'))).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ещё занятие' }));
     await waitFor(() => {
       expect(api.session).toHaveBeenCalledTimes(2);

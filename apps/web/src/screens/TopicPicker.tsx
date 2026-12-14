@@ -1,5 +1,5 @@
 /** Bottom sheet to choose one, several or all topics (R5). Twin: `.sheet`. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Topic } from '../api.ts';
 
 interface Props {
@@ -16,10 +16,20 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
     if (!next.delete(id)) next.add(id);
     setIds(next);
   };
+  // Keyboard (R15): the sheet takes focus when it opens, and Esc closes it.
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    sheet.current?.focus();
+  }, []);
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div
+        ref={sheet}
+        tabIndex={-1}
         className="sheet"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
         role="dialog"
         aria-modal="true"
         aria-label="Темы"

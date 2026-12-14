@@ -1,6 +1,7 @@
 /** Match: tap a word, then its translation (R6). The first try of each pair is the answer. */
 import type { Answer, MatchExercise } from '@lvs/domain';
 import { useEffect, useMemo, useState } from 'react';
+import { digitOf, useKeys } from '../keys.ts';
 import { AUTO_NEXT_MS } from './Options.tsx';
 
 interface Props {
@@ -51,13 +52,33 @@ export const MatchRound = ({ round, onAnswers, onNext }: Props) => {
       }, 350);
     }
   };
+  // Keyboard (R15): 1–5 pick on the left, then 1–5 its pair on the right; Esc drops the pick.
+  useKeys((e) => {
+    if (e.key === 'Escape' && left !== null) {
+      setLeft(null);
+      return;
+    }
+    const d = digitOf(e);
+    if (d === null) return;
+    const p = (left === null ? round.pairs : right)[d - 1];
+    if (!p || done.has(p.itemId)) return;
+    e.preventDefault();
+    if (left === null) setLeft(p.itemId);
+    else pickRight(p.itemId);
+  });
   const esLeft = round.direction === 'es-ru';
+  const key = (i: number, side: 'left' | 'right') =>
+    (side === 'left') === (left === null) && (
+      <kbd className="key" aria-hidden="true">
+        {i + 1}
+      </kbd>
+    );
   return (
     <section className="card" aria-label="Соедините пары">
       <div className="kicker">Соедините пары</div>
       <div className="match-grid">
         <div className="match-col">
-          {round.pairs.map((p) => (
+          {round.pairs.map((p, i) => (
             <button
               key={p.itemId}
               type="button"
@@ -67,12 +88,13 @@ export const MatchRound = ({ round, onAnswers, onNext }: Props) => {
                 setLeft(p.itemId);
               }}
             >
+              {key(i, 'left')}
               {p.left}
             </button>
           ))}
         </div>
         <div className="match-col">
-          {right.map((p) => (
+          {right.map((p, i) => (
             <button
               key={p.itemId}
               type="button"
@@ -81,6 +103,7 @@ export const MatchRound = ({ round, onAnswers, onNext }: Props) => {
                 pickRight(p.itemId);
               }}
             >
+              {key(i, 'right')}
               {p.right}
             </button>
           ))}

@@ -7,6 +7,7 @@ import { usePlatform } from '../platform.ts';
 import { useToast } from '../toast.tsx';
 import { useAsync } from '../useAsync.ts';
 import { MODE_LABELS, readMode, readTopics, saveMode, saveTopics } from './prefs.ts';
+import { type Mark, Runway } from './Runway.tsx';
 import { TopicPicker } from './TopicPicker.tsx';
 
 /** Stored topics that still exist; on the very first open, the first topic (R5). */
@@ -117,9 +118,19 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
   );
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState({ right: 0, total: 0 });
+  const [marks, setMarks] = useState<(Mark | undefined)[]>([]);
+  const mark = (i: number, m: Mark, keep = false) => {
+    setMarks((all) => {
+      if (keep && all[i]) return all;
+      const next = [...all];
+      next[i] = m;
+      return next;
+    });
+  };
 
   const onAnswers = useCallback(
     (answers: Answer[]) => {
+      mark(index, answers.every((a) => a.correct) ? 'ok' : 'bad');
       setScore((s) => ({
         right: s.right + answers.filter((a) => a.correct).length,
         total: s.total + answers.length,
@@ -128,11 +139,12 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
         toast(`Ответ не сохранён: ${e instanceof Error ? e.message : String(e)}`, 'bad');
       });
     },
-    [api, platform, toast],
+    [api, platform, toast, index],
   );
   const onNext = useCallback(() => {
+    mark(index, 'seen', true);
     setIndex((i) => i + 1);
-  }, []);
+  }, [index]);
 
   if (error) return <p className="error">Не удалось собрать занятие: {error}</p>;
   if (!session) return <p className="muted">Собираю занятие…</p>;
@@ -153,14 +165,7 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
       {session.practice && index === 0 && (
         <p className="muted">На сегодня всё повторено — это дополнительная практика.</p>
       )}
-      <div
-        className="progress"
-        role="progressbar"
-        aria-valuenow={index}
-        aria-valuemax={exercises.length}
-      >
-        <span style={{ width: `${String((index / exercises.length) * 100)}%` }} />
-      </div>
+      <Runway total={exercises.length} index={index} marks={marks} />
       <ExerciseView key={index} exercise={current} onAnswers={onAnswers} onNext={onNext} />
     </>
   );
@@ -178,7 +183,8 @@ const Summary = ({
     {score.total > 0 && (
       <>
         <div className="big-number">
-          {score.right}/{score.total}
+          {score.right}
+          <span className="of">/{score.total}</span>
         </div>
         <p className="muted">правильных ответов</p>
       </>

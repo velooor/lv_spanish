@@ -1,9 +1,20 @@
 /** Learn: tap to flip from Spanish to Russian (R6). Doesn't change progress. */
 import type { LearnExercise } from '@lvs/domain';
 import { useState } from 'react';
+import { isGo, useKeys } from '../keys.ts';
 
 export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () => void }) => {
   const [flipped, setFlipped] = useState(false);
+  // Keyboard (R15): Space flips, Enter goes on.
+  useKeys((e) => {
+    if (isGo(e, ' ')) {
+      e.preventDefault();
+      setFlipped((f) => !f);
+    } else if (isGo(e, 'Enter')) {
+      e.preventDefault();
+      onNext();
+    }
+  });
   return (
     <>
       <button
@@ -20,7 +31,9 @@ export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () =>
             <span className="word" lang="es">
               {card.es}
             </span>
-            <span className="note">Нажмите, чтобы перевернуть</span>
+            <span className="note">
+              Нажмите, чтобы перевернуть<span className="keys-hint"> (пробел)</span>
+            </span>
           </span>
           <span className="card face back" aria-hidden={!flipped}>
             <span className="kicker" lang="es">
@@ -34,6 +47,9 @@ export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () =>
       <div className="feedback">
         <button type="button" className="btn wide" onClick={onNext}>
           Запомнил
+          <kbd className="key" aria-hidden="true">
+            Enter
+          </kbd>
         </button>
       </div>
     </>

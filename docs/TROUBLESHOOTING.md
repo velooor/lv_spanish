@@ -52,3 +52,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 - **Playwright: "Executable doesn't exist … chrome-headless-shell".** · The browser build wasn't downloaded for the installed Playwright version. · `npx playwright install chromium-headless-shell`. · 2026-12-12
 - **The headless Chrome screenshot is cropped or wider than requested** at about 420 px. · Headless Chrome's minimum window width is about 500 px. · Screenshot at 520 px or more, or use Playwright's viewport. · 2026-12-11
 - **A more specific CSS selector silently wins** (a heading renders small or muted). · `.parent p` (0,1,1) beats `.child` (0,1,0). · Scope the rule under the container: `.parent .child`. · 2026-12-11
+
+## Web UI
+
+- **A 3D flip card shows its back side mirrored, or both faces at once.** · `backdrop-filter` on a face breaks `backface-visibility: hidden` in Chromium. · The learn card's faces are solid (`#0e1220`, `backdrop-filter: none`); only flat heroes are glass. · 2026-12-14
+- **Pressing → twice quickly moves only one screen** (or a test sees the old screen). · `hashchange` fires asynchronously, so React state still holds the old screen when the second key arrives. · Read the screen from `window.location.hash` in the key handler (`App.tsx`). · 2026-12-14

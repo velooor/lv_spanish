@@ -1,5 +1,6 @@
 /** Answer buttons with exactly one correct (Test, Grammar, Verbs). Twin: `.option`. */
 import { type ReactNode, useEffect, useState } from 'react';
+import { digitOf, isGo, useKeys } from '../keys.ts';
 
 export const AUTO_NEXT_MS = 800;
 
@@ -24,22 +25,40 @@ export const Options = ({ options, answer, onResult, onNext, after, lang }: Prop
       clearTimeout(t);
     };
   }, [right, onNext]);
+  const pick = (o: string) => {
+    setPicked(o);
+    onResult(o === answer);
+  };
+  // Keyboard (R15): 1–4 pick, Enter goes on after a wrong answer.
+  useKeys((e) => {
+    const d = digitOf(e);
+    const o = d === null ? undefined : options[d - 1];
+    if (o !== undefined && picked === null) {
+      e.preventDefault();
+      pick(o);
+    } else if (picked !== null && !right && isGo(e, 'Enter')) {
+      e.preventDefault();
+      onNext();
+    }
+  });
   const state = (o: string) =>
     picked === null ? '' : o === answer ? 'ok' : o === picked ? 'bad' : '';
   return (
     <>
       <div className="options" lang={lang}>
-        {options.map((o) => (
+        {options.map((o, i) => (
           <button
             key={o}
             type="button"
             className={`option ${state(o)}`}
             disabled={picked !== null}
             onClick={() => {
-              setPicked(o);
-              onResult(o === answer);
+              pick(o);
             }}
           >
+            <kbd className="key" aria-hidden="true">
+              {i + 1}
+            </kbd>
             {o}
           </button>
         ))}

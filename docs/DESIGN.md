@@ -1,51 +1,98 @@
 # Design — current state
 
-> Index: [docs/CLAUDE.md](CLAUDE.md) · requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (R5–R10, R12) · code: `apps/web/src/styles.css`
+> Index: [docs/CLAUDE.md](CLAUDE.md) · requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (R5–R10, R12, R15) · code: `apps/web/src/styles.css`
 
 The as-built design system. Change it here in the same commit as the CSS.
 
 ## Direction
 
-Dark only (R9): a Spanish textbook at night. Deep indigo ink, cobalt azulejo tiles, saffron for actions; flag red only in the logo mark. One clear task per screen, big touch targets (≥ 48 px), bottom nav on phones. The one bold element is the Spanish word, set large in Fraunces (bundled, no CDN) on a card with a thin azulejo band along the top; everything else stays quiet. (Revised 2026-12-14 from a warm-black/red draft, which read as a generic dark theme.)
+Dark only (R9). **Night in Spain**, built on lv_banking's main design points, which the user asked for on 2026-12-14 after calling the first design "boring":
+
+- **Deep near-black blue** page (`#070a12`) with two soft corner lights, rojo top-left and gualda bottom-right: the page's only decoration.
+- **One glass hero per screen.** On Train it is the exercise card, where the Spanish word is the boldest thing in the app. On Progress it is the "words known" number. Everything else is quiet: hairline-separated lists, not boxed cards.
+- **Glow as meaning, not decoration.** Green glows for right and known, rose for wrong, gold for new or due. The hero's corner light takes the state colour (`--state`, set through `:has(.option.ok|.bad)`), and every coloured state also has words or a ✓ / ✕ glyph.
+- **One orchestrated motion per screen:** the session runway rises once, staggered. Everything else moves only in answer to the learner.
+- **Floating glass nav** at the bottom (thumb reach), with **one highlight that glides** to the chosen screen.
+
+(Replaced on 2026-12-14: an indigo/cobalt "azulejo" look with Fraunces; before that, a warm-black/red draft.)
 
 ## Tokens (CSS variables in `:root`)
 
-| Token                       | Value                      | Use                                          |
-| --------------------------- | -------------------------- | -------------------------------------------- |
-| `--bg`                      | `#141a2e`                  | page, top bar                                |
-| `--surface` / `--surface-2` | `#1c2340` / `#252e52`      | cards, panels, inputs / options, tiles       |
-| `--line`                    | `#34406b`                  | borders                                      |
-| `--text` / `--muted`        | `#f3efe6` / `#9aa3c4`      | text / secondary                             |
-| `--cobalt`                  | `#3d6fe0`                  | azulejo band, active pill, option hover      |
-| `--saffron`                 | `#f2b632`                  | primary buttons, active tab, focus, progress |
-| `--red`                     | `#c60b1e`                  | flag only                                    |
-| `--ok` / `--bad`            | `#46c39a` / `#ff6b6b`      | right / wrong feedback                       |
-| `--radius` / `--radius-lg`  | `10px` / `22px`            | controls / exercise cards                    |
-| `--serif` / `--sans`        | Fraunces Variable / system | Spanish words, headings / UI                 |
-| `--ease`                    | `cubic-bezier(.2,.8,.2,1)` | all transitions                              |
+| Token                                   | Value                                                  | Use                                                  |
+| --------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
+| `--bg`                                  | `#070a12`                                              | page                                                 |
+| `--surface` / `--surface-strong`        | `rgb(255 255 255 / .04)` / `.07`                       | glass hero, controls / hover, chosen pill            |
+| `--border` / `--border-strong`          | `rgb(255 255 255 / .08)` / `.16`                       | hairlines / chosen, focus                            |
+| `--text` / `--muted` / `--faint`        | `#eef0f6` / `#8a93a8` / `#343b4f`                      | copy / secondary / empty runway marks, bar track     |
+| `--rojo` / `--gualda`                   | `#ff4d5e` / `#ffc93c`                                  | the flag brightened for dark; corner lights, accents |
+| `--accent`                              | `--rojo` → `--gualda` gradient                         | primary buttons, nav highlight                       |
+| `--good` / `--warn` / `--bad`           | `#34d399` / `#fbbf24` / `#fb7185`                      | right, known / learning / wrong                      |
+| `--state`                               | `--gualda` by default; `--good` / `--bad` on an answer | the hero's glow and corner light                     |
+| `--font-display` / `--font-body`        | Bricolage Grotesque Variable / Onest Variable          | Spanish (`[lang=es]`), numbers / UI and Russian      |
+| `--radius` / `--radius-hero` / `--ease` | `14px` / `28px` / `cubic-bezier(.16,1,.3,1)`           | controls / hero, sheet / all motion                  |
 
-Focus: 2 px `--saffron` outline, offset 2 px. Spanish words: Fraunces 600; Russian: sans 500. UI text is Russian.
+Both fonts are self-hosted through `@fontsource-variable`, so the APK works offline. Bricolage (lv_banking's display face) has no Cyrillic, so all Russian text uses Onest. Spanish words are Bricolage 700 at `font-stretch: 85%`, `clamp(2.6rem, 13vw, 4.2rem)`, with a soft glow in `--state`. Focus: a 2 px `--gualda` outline, offset 2 px.
 
 ## Layout and screens
 
-- **Top bar**: flag mark + "Español en marcha". **Bottom nav** (phone, < 720 px) / tabs in the top bar (wider): Учить · Прогресс · Материалы · Настройки. The top bar has no `backdrop-filter` (it would trap the fixed nav).
-- **Train**: topic chip (opens the topic picker sheet), mode pills (Mixed, Learn, Test, Match, Grammar, Verbs), progress bar of the session, one exercise card centred, max width 560 px. Empty/caught-up state with a short message.
-- **Stats**: a row of totals, then one card per topic with a stacked bar (new / learning / known) and due + struggling counts.
-- **Admin**: sections Topics (list with ↑ ↓, rename, delete), Import (topic select, kind tabs, textarea, Validate → preview table → Save), Prompts (kind tabs, editable textarea, Save, Copy prompt, Copy schema, Copy prompt + schema), Add word, Words (topic select incl. "Без темы", rows with Изменить / Удалить; edit opens the same fields as Add word).
-- **Settings**: app version; Android only: Upgrade button that downloads the newest APK, with a one-line hint on installing it (R12).
+- **Top bar**: the icon + "Español en marcha" (Bricolage, condensed), centred; not sticky.
+- **Nav** (`Nav.tsx`, every width): a floating glass pill at the bottom with Учить · Прогресс · Материалы · Настройки. The highlight (`.nav-glide`, the accent gradient with a warm glow) glides to the chosen link: 0.32 s, `--ease`; `Nav.tsx` measures the link into `--glide-x` / `--glide-w`. The nav sits outside the top bar, so its `backdrop-filter` traps nothing.
+- **Train**: topic chip (opens the topic picker sheet), mode pills (the chosen one has a gualda underline), the **session runway**, then one exercise card, max width 560 px. Empty or caught-up state: a short message.
+- **Session runway** (`screens/Runway.tsx`): one thin tick per exercise, spread across the width with a `n/total` count on the right. Right is green, wrong rose, a learn card seen gold, and each glows. The current exercise is a tall glowing white line, upcoming ones are dim. The ticks rise once when the session loads (22 ms stagger).
+- **Summary**: "¡Muy bien!", the right-answer count huge in green with a glow, and "/total" small and muted.
+- **Progress**: the hero is the number of words known, huge (`clamp(5rem, 28vw, 7.5rem)`), green with a glow, counting up once (`useCountUp`). Under it: "выучено из N", and "N к повторению сегодня" in gualda. Then two facts (answers today, accuracy) as big numbers with labels. Then the topics as a hairline list, each with a thin bar (known green with a glow, learning amber) and a legend that colours known and learning to match.
+- **Admin**: sections separated by hairlines. Topics (list with ↑ ↓, rename, delete), Import (topic select, kind tabs, textarea, Validate → preview → Save), Prompts (kind tabs, editable textarea, Save, Copy prompt, Copy schema, Copy prompt + schema), Add word, Words (topic select incl. "Без темы", rows with Изменить / Удалить; edit opens the same fields as Add word).
+- **Settings**: app version; Android only: an Upgrade button that downloads the newest APK, with a one-line hint on installing it (R12).
 
 ## Components (twins: copy these)
 
-- `.btn` (primary: saffron fill; `.btn.ghost`: outline; `.btn.small`, `.btn.danger`, `.btn.wide`), `.pill` (mode and kind tabs; `aria-pressed=true` cobalt), `.field` (label + input/select/textarea), `.panel`, `.card`, `.option` (answer button: `.ok` / `.bad` states), `.flip` (learn card), `.match-grid` with `.tile` (`.picked`, `.done`, `.bad`), `.toast` (copy confirmation, errors), `.sheet` (topic picker), `.bar` (progress / stats).
+- `.btn`: the accent gradient with a warm glow and dark text. Variants: `.btn.ghost` (glass, hairline), `.btn.small`, `.btn.danger`, `.btn.wide`. Disabled is plain and dim (no gradient).
+- `.pill`: mode and kind tabs; `aria-pressed=true` is glass with a gualda underline.
+- `.field`: label + glass input, select or textarea.
+- `.panel`: a quiet section with a hairline above, not a box.
+- `.card` / `.hero`: the glass hero with a corner light in `--state`; one per screen.
+- `.option`: answer button. `.ok` is green with a glow and ✓, `.bad` rose with a glow and ✕.
+- `.flip` (learn card; its faces are solid, see Motion), `.match-grid` with `.tile` (`.picked` gualda with a glow, `.done`, `.bad`).
+- `.runway` / `.mark` (`.ok`, `.bad`, `.seen`, `.now`).
+- `.toast`: a glass pill; `.bad` has a rose border and glow.
+- `.sheet`: the topic picker, glass.
+- `.bar`, `.legend`, `.facts`, `.topic-stats`.
+- `kbd.key`: key badges (R15).
+
+## Keyboard (R15)
+
+- **Train:** 1–4 pick an answer, and Enter goes on after a wrong one. On a learn card, Space flips and Enter means "Запомнил". In Match, 1–5 pick on the left, then 1–5 pick the pair on the right; the badges sit on the column that takes the next key, and Esc drops a pick.
+- **Screens:** ← and → move between screens in the nav's order.
+- **Topic picker:** the sheet takes focus when it opens, Esc closes it, and while it is open nothing behind it reacts to keys.
+- **Code:** `keys.ts` (`useKeys`, `digitOf`, `isGo`). Keys go by physical position (`code`), so they work in the Russian layout too. Nothing fires while typing in a field or with Ctrl, Alt or Cmd. Enter and Space act only when no control has focus, so a focused button keeps its own Enter.
+- **Badges:** `kbd.key` badges on options, tiles and "Запомнил", and the "(пробел)" hint, show only with a fine pointer that can hover (`@media (hover: hover) and (pointer: fine)`), never on phones.
+- **Tab:** every control is reachable with Tab and shows the gualda focus ring.
 
 ## Motion
 
-- Card enter: slide up 12 px + fade, 220 ms. Learn card flip: 3D `rotateY` 450 ms.
-- Right answer: option turns `--ok`, small pop (scale 1.04); wrong: `--bad` + 300 ms shake, and the right option is shown.
-- Match: tile pop on pick, pair fades out when done, shake on a wrong pair.
-- Toast slides in from the bottom.
-- `prefers-reduced-motion: reduce` turns all of it off (instant state changes).
+- **Screens and cards:** a screen or card enters by rising 12 px and fading in, 0.28 s.
+- **Session runway:** the ticks rise once per session, staggered.
+- **Learn card:** flips with a 3D `rotateY`, 0.5 s. Its faces are solid (`#0e1220`, no `backdrop-filter`), because a backdrop filter breaks `backface-visibility` in Chromium.
+- **Answers:** a right answer glows green with a small pop (scale 1.03); a wrong one glows rose with a 0.3 s shake, and the right option is shown. The hero's corner light and border change to the state colour.
+- **Match:** a picked tile glows gold and grows a little, a matched pair fades out, and a wrong pair shakes.
+- **Nav:** the highlight glides to the chosen screen.
+- **Progress:** the known count counts up once (0.7 s, ease-out).
+- **Toast:** slides in from the bottom.
+- **Reduced motion:** `prefers-reduced-motion: reduce` turns all of it off, including the count-up.
 
 ## Icon (R10)
 
-`apps/web/public/flag.svg`: the Spanish flag (red–yellow–red, 1:2:1) in a rounded square; the favicon and the source of the Android launcher icons (`npx capacitor-assets generate`).
+`apps/web/public/icon.svg` (user, 2026-12-14):
+
+- **What it shows:** the Spanish flag as a disc (red–gold–red, 1:2:1) inside the ring of 12 gold EU stars, with a red **Ñ** in the centre (the one letter only Spanish has). The Ñ is drawn as shapes, not text, so it looks the same everywhere.
+- **No background, filling the whole square:** no blue tile, no rounded corners, no margin; the stars reach the edges (user, 2026-12-14, "no blue background, only stars", "fill all size").
+- **Uses:** the favicon and the top bar mark. `<meta name="theme-color">` is `#070a12`.
+
+Android sources in `apps/web/assets/`:
+
+- `icon-only.png`: the icon full-size on `#070a12`.
+- `icon-foreground.png`: the icon at 66 % with no background, inside the adaptive safe zone.
+- `icon-background.png`: `#070a12`. An Android launcher needs a solid background layer, so it is the app's near-black, not blue.
+- `splash.png` / `splash-dark.png`: the icon on `#070a12`.
+
+They were rendered from the same drawing with Playwright, and the launcher files come from `npx capacitor-assets generate --android --iconBackgroundColor '#070a12' --splashBackgroundColor '#070a12'` (plus the dark variants). At 16 px the Ñ blurs, but the flag disc in its ring of stars still reads on light and dark tabs.

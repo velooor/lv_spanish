@@ -31,7 +31,9 @@ test('add a topic, import words, learn them and see progress', async ({ page }) 
   const prompt = (await page.locator('.word').textContent()) ?? '';
   const answer = words.find((w) => w.es === prompt.trim())?.ru ?? '';
   await page.getByRole('button', { name: answer, exact: true }).click();
-  await expect(page.getByRole('button', { name: answer, exact: true })).toHaveClass(/ok/);
+  // The runway lights the answer green. (Not the button's class: a right answer moves on after
+  // 0.8 s, and the next card may offer the same word.)
+  await expect(page.locator('.runway .mark.ok')).toHaveCount(1);
 
   await page.getByRole('link', { name: /Прогресс/ }).click();
   await expect(page.getByRole('heading', { name: 'Unidad 1. Saludos' })).toBeVisible();

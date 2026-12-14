@@ -1,6 +1,8 @@
-/** Shell: top bar, screens by hash (#/stats, #/admin, #/settings), bottom nav (DESIGN.md). */
+/** Shell: top bar, screens by hash (#/stats, #/admin, #/settings), floating nav (DESIGN.md). */
 import { useEffect, useState } from 'react';
 import { Admin } from './admin/Admin.tsx';
+import { useKeys } from './keys.ts';
+import { Nav } from './Nav.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Stats } from './screens/Stats.tsx';
 import { Train } from './screens/Train.tsx';
@@ -30,29 +32,22 @@ export const App = () => {
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
+  // Keyboard (R15): ← and → move between screens, in the nav's order.
+  useKeys((e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const here = fromHash(window.location.hash);
+    const i = SCREENS.findIndex((s) => s.id === here) + (e.key === 'ArrowRight' ? 1 : -1);
+    const next = SCREENS[i];
+    if (next) window.location.hash = `#/${next.id}`;
+  });
   return (
     <ToastProvider>
       <div className="shell">
         <header className="topbar">
           <a className="brand" href="#/train">
-            <img src="/flag.svg" alt="" width={22} height={22} />
+            <img src="/icon.svg" alt="" width={22} height={22} />
             <span>Español en marcha</span>
           </a>
-          <nav className="tabs" aria-label="Разделы">
-            {SCREENS.map((s) => (
-              <a
-                key={s.id}
-                href={`#/${s.id}`}
-                className="tab"
-                aria-current={screen === s.id ? 'page' : undefined}
-              >
-                <span className="tab-icon" aria-hidden="true">
-                  {s.icon}
-                </span>
-                {s.label}
-              </a>
-            ))}
-          </nav>
         </header>
         <main className="screen" key={screen}>
           {screen === 'train' && <Train />}
@@ -60,6 +55,7 @@ export const App = () => {
           {screen === 'admin' && <Admin />}
           {screen === 'settings' && <Settings />}
         </main>
+        <Nav items={SCREENS} current={screen} />
       </div>
     </ToastProvider>
   );

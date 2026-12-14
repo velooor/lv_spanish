@@ -1,4 +1,5 @@
-import '@fontsource-variable/fraunces';
+import '@fontsource-variable/bricolage-grotesque/standard.css';
+import '@fontsource-variable/onest';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ApiContext, httpApi } from './api.ts';
