@@ -2,7 +2,9 @@
 import { Capacitor } from '@capacitor/core';
 import { createContext, useContext } from 'react';
 
-export const RELEASES_URL = 'https://github.com/velooor/lv_spanish/releases/latest';
+/** The newest APK itself (R12): GitHub redirects it to the latest release's asset (ci.yml `release`). */
+export const LATEST_APK_URL =
+  'https://github.com/velooor/lv_spanish/releases/latest/download/lv-espanol.apk';
 
 export interface Platform {
   /** The learner's local date, YYYY-MM-DD. */
@@ -25,8 +27,11 @@ export const browserPlatform = (): Platform => ({
   native: Capacitor.isNativePlatform(),
   version: import.meta.env.VITE_APP_VERSION ?? 'dev',
   copy: copyText,
+  // In the Android app a plain navigation is what Capacitor hands to the system browser (which
+  // downloads an APK); window.open in its WebView is not reliable. On the web: a new tab.
   open: (url) => {
-    window.open(url, '_blank');
+    if (Capacitor.isNativePlatform()) window.location.assign(url);
+    else window.open(url, '_blank');
   },
   store: {
     get: (k) => localStorage.getItem(k),

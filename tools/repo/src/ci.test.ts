@@ -66,6 +66,10 @@ describe('CI pipeline', () => {
     expect(job('deploy')).toContain('cancel-in-progress: false');
     expect(job('release')).toContain(onMain);
     expect(job('release')).toContain('needs: [android, deploy]');
+    // The app's Upgrade button downloads releases/latest/download/lv-espanol.apk (platform.ts).
+    expect(job('release')).toContain(
+      'gh release create "v1.${{ github.run_number }}" lv-espanol.apk',
+    );
     expect(job('release')).toContain('gh release create');
     expect(job('release')).toContain('contents: write');
   });

@@ -32,7 +32,7 @@ Focus: 2 px `--saffron` outline, offset 2 px. Spanish words: Fraunces 600; Russi
 - **Train**: topic chip (opens the topic picker sheet), mode pills (Mixed, Learn, Test, Match, Grammar, Verbs), progress bar of the session, one exercise card centred, max width 560 px. Empty/caught-up state with a short message.
 - **Stats**: a row of totals, then one card per topic with a stacked bar (new / learning / known) and due + struggling counts.
 - **Admin**: sections Topics (list with ↑ ↓, rename, delete), Import (topic select, kind tabs, textarea, Validate → preview table → Save), Prompts (kind tabs, editable textarea, Save, Copy prompt, Copy schema, Copy prompt + schema), Add word, Words (topic select incl. "Без темы", rows with Изменить / Удалить; edit opens the same fields as Add word).
-- **Settings**: app version; Android only: Upgrade button (R12).
+- **Settings**: app version; Android only: Upgrade button that downloads the newest APK, with a one-line hint on installing it (R12).
 
 ## Components (twins: copy these)
 

@@ -41,7 +41,7 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
 - **R9. Dark theme** only. Animations are welcome: card flip, right/wrong feedback, match pairs popping, screen transitions; all off under "reduce motion". [DESIGN.md](DESIGN.md).
 - **R10. Name and icon.** The app is called **Español en marcha** (user, 2026-12-14; it replaced the working name "lv español"): page title, top bar, Android app name and release titles. The favicon and the Android launcher icon are the Spanish flag.
 - **R11. No login.** No auth and no security work (user's rule, 2026-12-14).
-- **R12. Upgrade.** The Android settings show the app version and an **Upgrade** button that opens the latest APK release on GitHub.
+- **R12. Upgrade.** The Android settings show the app version and an **Upgrade** button that downloads the latest APK from GitHub (`releases/latest/download/lv-espanol.apk`, through the system browser); opening the file installs it over the current app.
 - **R13. CI/CD.** GitHub (public repository `velooor/lv_spanish`). Every pull request runs the checks and builds an APK. **Every merge to `main` deploys to production and publishes a new APK release** (user's rule, 2026-12-14).
 
 ## Deviations (intentional)
