@@ -221,6 +221,8 @@ describe('push-preview hook (user rule, 2026-12-14)', () => {
     const w = deps({ [probe]: { status: 7, out: '' } });
     const out = JSON.parse(pushPreview(input('git push -q'), w.d)) as { systemMessage: string };
     expect(w.calls[0]).toBe('npm run build --workspace @lvs/web');
+    expect(w.calls).toContain('npm run android --workspace @lvs/web');
+    expect(out.systemMessage).toContain('Android synced: open apps/web/android in Android Studio');
     expect(w.started).toEqual(['npm run preview']);
     expect(out.systemMessage).toContain('Local preview starting: http://localhost:8788');
   });
@@ -236,6 +238,13 @@ describe('push-preview hook (user rule, 2026-12-14)', () => {
       'web build for the local preview failed',
     );
     expect(broken.calls).not.toContain(probe);
+    const noAndroid = deps({
+      'npm run android --workspace @lvs/web': { status: 1, out: 'cap: error' },
+    });
+    const failed = JSON.parse(pushPreview(input('git push'), noAndroid.d)) as {
+      systemMessage: string;
+    };
+    expect(failed.systemMessage).toContain('The Android build failed:\ncap: error');
     expect(pushPreview(input('git status'), up.d)).toBe('');
     expect(pushPreview('not json', up.d)).toBe('');
   });
