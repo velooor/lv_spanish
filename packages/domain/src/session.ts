@@ -289,6 +289,7 @@ const withLearnCards = (units: Unit[], input: SessionInput, byId: Lookup): Exerc
       if (newWords.length === LEARN_CHUNK) flush();
       continue;
     }
+    if (u.state === undefined && u.kind !== 'word') flush();
     const e = exerciseFor(u, input, byId);
     if (e) out.push(e);
   }
@@ -312,6 +313,15 @@ const withMatchRounds = (exercises: Exercise[], input: SessionInput): Exercise[]
     }
   });
   return out;
+};
+
+/** Mixed: among new items, words come first, so a fresh topic opens with word cards (R5). */
+const newWordsFirst = (units: Unit[]): Unit[] => {
+  const rank = (u: Unit) => (u.state !== undefined ? 0 : u.kind === 'word' ? 1 : 2);
+  return units
+    .map((u, i) => ({ u, i }))
+    .sort((a, b) => rank(a.u) - rank(b.u) || a.i - b.i)
+    .map((x) => x.u);
 };
 
 const KINDS_BY_MODE: Record<Exclude<Mode, 'learn' | 'match'>, readonly ItemKind[]> = {
@@ -354,7 +364,7 @@ export const buildSession = (input: SessionInput): Session => {
   const mixed = input.mode === 'mixed';
   const { practice, units } = pickUnits(input, unitsOf(input, KINDS_BY_MODE[input.mode], mixed));
   const exercises = mixed
-    ? withMatchRounds(withLearnCards(units, input, byId), input)
+    ? withMatchRounds(withLearnCards(newWordsFirst(units), input, byId), input)
     : units.map((u) => exerciseFor(u, input, byId)).filter((e) => e !== undefined);
   return { practice, exercises: exercises.slice(0, input.size) };
 };

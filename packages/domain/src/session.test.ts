@@ -97,6 +97,13 @@ describe('buildSession — mixed', () => {
     expect(m?.type === 'match' && m.pairs).toHaveLength(5);
   });
 
+  it('opens a fresh topic with word cards even when it has grammar and verbs', () => {
+    const s = buildSession(
+      input({ words: words(2), bank: words(6), grammar: [grammar(1)], verbs: [verb(1)] }),
+    );
+    expect(types(s.exercises).slice(0, 2)).toEqual(['learn', 'learn']);
+  });
+
   it('mixes grammar and verbs in', () => {
     const s = buildSession(input({ words: [], bank: [], grammar: [grammar(1)], verbs: [verb(1)] }));
     expect(types(s.exercises).sort()).toEqual([

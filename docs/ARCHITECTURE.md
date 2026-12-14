@@ -44,7 +44,7 @@ Pure functions in `packages/domain/src/srs.ts` (R7):
 
 `buildSession({ words, grammar, verbs, progress, mode, today, size, rng })` returns a list of exercises; the client checks the answer at once (animations, no round trip) and posts it.
 
-- **mixed** (default): candidates are due/new items of every kind in the chosen topics, by priority. A new word gives a `learn` card followed later by a `choice` ES → RU; RU → ES comes once ES → RU left box 0. Every 8 exercises a `match` round is inserted when ≥ 5 words are available. Grammar `gap` and verb `verb` exercises are interleaved.
+- **mixed** (default): candidates are due/new items of every kind in the chosen topics, by priority. Among new items, words come first, so a fresh topic opens with word cards (R5); at most `NEW_PER_SESSION` (8) new words per session, shown in chunks of 4 cards followed by their tests. A new word gives a `learn` card followed later by a `choice` ES → RU; RU → ES comes once ES → RU left box 0. Every 8 exercises a `match` round is inserted when ≥ 5 words are available. Grammar `gap` and verb `verb` exercises are interleaved.
 - **learn**: `learn` cards of the chosen topics' words, new first; they don't change progress.
 - **test**: `choice` exercises for due/new words, both directions.
 - **match**: `match` rounds of 5 pairs, direction alternating.

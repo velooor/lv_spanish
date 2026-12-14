@@ -26,9 +26,9 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 3 — API (`apps/api`)
 
-- [ ] D1 migration, `Db` interface (D1 + `node:sqlite` for tests) [R0]
-- [ ] Topics, words, import, prompts/schemas with lazy seeding [R1–R4]
-- [ ] Session, answers, stats [R5–R8]
+- [x] D1 migration, `Db` interface (D1 + `node:sqlite` for tests) [R0] — 2026-12-14
+- [x] Topics, words, import, prompts/schemas with lazy seeding [R1–R4] — 2026-12-14
+- [x] Session, answers, stats [R5–R8] — 2026-12-14
 
 ## Phase 4 — Web (`apps/web`)
 
