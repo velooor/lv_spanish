@@ -7,7 +7,7 @@
 | File                  | Holds                                                                                                                   |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `PLAN.md`             | **Single source of progress**: phases, ticked items with dates, backlog                                                 |
-| `REQUIREMENTS.md`     | R0–R13 with stable ids, plus deliberate deviations                                                                      |
+| `REQUIREMENTS.md`     | R0–R14 with stable ids, plus deliberate deviations                                                                      |
 | `ARCHITECTURE.md`     | Components, data flow, D1 tables, spaced repetition and session rules                                                   |
 | `API.md`              | Every endpoint of the Worker                                                                                            |
 | `DESIGN.md`           | The current design: tokens, screens, components (twins), motion, icon                                                   |

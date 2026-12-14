@@ -45,6 +45,13 @@ export interface Api {
     note?: string;
     topicId: number | null;
   }) => Promise<WordRow>;
+  /** `topic`: a topic id, or 'none' for words without a topic. */
+  words: (topic: number | 'none') => Promise<WordRow[]>;
+  updateWord: (
+    id: number,
+    w: { es: string; ru: string; note?: string; topicId: number | null },
+  ) => Promise<WordRow>;
+  deleteWord: (id: number) => Promise<void>;
   importItems: (
     kind: Kind,
     topicId: number,
@@ -93,6 +100,11 @@ export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i)): A
       await call('DELETE', `/topics/${String(id)}`);
     },
     createWord: (w) => call('POST', '/words', w),
+    words: (topic) => call('GET', `/words?topic=${String(topic)}`),
+    updateWord: (id, w) => call('PUT', `/words/${String(id)}`, w),
+    deleteWord: async (id) => {
+      await call('DELETE', `/words/${String(id)}`);
+    },
     importItems: (kind, topicId, items, dryRun) =>
       call('POST', `/import/${kind}`, { topicId, items, dryRun }),
     prompts: () => call('GET', '/prompts'),

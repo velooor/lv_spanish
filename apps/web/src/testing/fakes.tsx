@@ -24,6 +24,16 @@ export const fakeApi = (over: Partial<Api> = {}): Api => ({
   createWord: vi.fn((w: Parameters<Api['createWord']>[0]) =>
     Promise.resolve({ id: 9, es: w.es, ru: w.ru, note: null, topicId: w.topicId }),
   ),
+  words: vi.fn(() =>
+    Promise.resolve([
+      { id: 1, es: 'hola', ru: 'привет', note: null, topicId: 1 },
+      { id: 2, es: 'el libro', ru: 'книга', note: 'm.', topicId: 1 },
+    ]),
+  ),
+  updateWord: vi.fn((id: number, w: Parameters<Api['updateWord']>[1]) =>
+    Promise.resolve({ id, es: w.es, ru: w.ru, note: w.note ?? null, topicId: w.topicId }),
+  ),
+  deleteWord: vi.fn(() => Promise.resolve()),
   importItems: vi.fn(() => Promise.resolve({ added: 1, items: ['hola — привет'], duplicates: [] })),
   prompts: vi.fn(() =>
     Promise.resolve([

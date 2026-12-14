@@ -9,6 +9,7 @@ import {
   topicCreateSchema,
   topicPatchSchema,
   wordCreateSchema,
+  wordUpdateSchema,
   daySchema,
 } from '@lvs/domain';
 import { Hono } from 'hono';
@@ -19,6 +20,7 @@ import {
   createWord,
   deleteTopic,
   deleteWord,
+  updateWord,
   importItems,
   isKind,
   listPrompts,
@@ -106,6 +108,15 @@ const contentRoutes = (app: App): void => {
   app.get('/words', async (c) => c.json(await listWords(q(c.env.DB), c.req.query('topic'))));
   app.post('/words', async (c) =>
     c.json(await createWord(q(c.env.DB), parse(wordCreateSchema, await body(c.req.raw))), 201),
+  );
+  app.put('/words/:id', async (c) =>
+    c.json(
+      await updateWord(
+        q(c.env.DB),
+        idParam(c.req.param('id')),
+        parse(wordUpdateSchema, await body(c.req.raw)),
+      ),
+    ),
   );
   app.delete('/words/:id', async (c) => {
     await deleteWord(q(c.env.DB), idParam(c.req.param('id')));

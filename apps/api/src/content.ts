@@ -112,6 +112,29 @@ export const createWord = async (
   return row;
 };
 
+export const updateWord = async (
+  db: Q,
+  id: number,
+  w: { es: string; ru: string; note?: string | undefined; topicId: number | null },
+): Promise<WordRow> => {
+  if (!(await db.first('SELECT id FROM words WHERE id = ?', id)))
+    throw new HttpError(404, `Word ${String(id)} not found`);
+  if (w.topicId !== null) await getTopic(db, w.topicId);
+  if (await db.first('SELECT id FROM words WHERE es = ? AND ru = ? AND id != ?', w.es, w.ru, id))
+    throw new HttpError(409, `"${w.es} — ${w.ru}" is already in the bank`);
+  await db.run(
+    'UPDATE words SET es = ?, ru = ?, note = ?, topic_id = ? WHERE id = ?',
+    w.es,
+    w.ru,
+    w.note ?? null,
+    w.topicId,
+    id,
+  );
+  const row = await db.first<WordRow>(`SELECT ${WORD_COLS} FROM words WHERE id = ?`, id);
+  if (!row) throw new HttpError(500, 'Word not saved');
+  return row;
+};
+
 export const deleteWord = async (db: Q, id: number): Promise<void> => {
   await db.batch([
     db.stmt("DELETE FROM progress WHERE kind = 'word' AND item_id = ?", id),

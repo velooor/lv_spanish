@@ -84,6 +84,25 @@ describe('words (R4)', () => {
     expect((await call<unknown[]>('GET', `/words?topic=${String(t.body.id)}`)).body).toHaveLength(
       1,
     );
+    const moved = await call<{ es: string; topicId: number; note: string | null }>(
+      'PUT',
+      `/words/${String(w.body.id)}`,
+      {
+        es: 'hola',
+        ru: 'здравствуй',
+        note: 'informal',
+        topicId: t.body.id,
+      },
+    );
+    expect(moved.body).toMatchObject({ es: 'hola', topicId: t.body.id, note: 'informal' });
+    expect(
+      (await call('PUT', `/words/${String(w.body.id)}`, { es: 'adiós', ru: 'пока', topicId: null }))
+        .status,
+    ).toBe(409);
+    expect((await call('PUT', '/words/999', { es: 'x', ru: 'y', topicId: null })).status).toBe(404);
+    expect(
+      (await call('PUT', `/words/${String(w.body.id)}`, { es: 'x', ru: 'y', topicId: 99 })).status,
+    ).toBe(404);
     await call('DELETE', `/words/${String(w.body.id)}`);
     expect((await call<unknown[]>('GET', '/words')).body).toHaveLength(1);
   });

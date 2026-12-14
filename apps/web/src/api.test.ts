@@ -16,6 +16,9 @@ describe('httpApi', () => {
     await api.updateTopic(1, { position: 0 });
     await api.deleteTopic(1);
     await api.createWord({ es: 'a', ru: 'b', topicId: null });
+    await api.words('none');
+    await api.updateWord(4, { es: 'a', ru: 'b', topicId: 1 });
+    await api.deleteWord(4);
     await api.importItems('words', 1, [], true);
     await api.prompts();
     await api.savePrompt('verbs', 'p');
@@ -29,6 +32,9 @@ describe('httpApi', () => {
       'PATCH https://x.dev/api/topics/1',
       'DELETE https://x.dev/api/topics/1',
       'POST https://x.dev/api/words',
+      'GET https://x.dev/api/words?topic=none',
+      'PUT https://x.dev/api/words/4',
+      'DELETE https://x.dev/api/words/4',
       'POST https://x.dev/api/import/words',
       'GET https://x.dev/api/prompts',
       'PUT https://x.dev/api/prompts/verbs',

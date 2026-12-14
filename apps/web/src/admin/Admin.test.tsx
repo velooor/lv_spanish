@@ -199,3 +199,63 @@ describe('Admin — manual word (R4)', () => {
     expect(p.getByRole('textbox', { name: 'По-испански' })).toHaveValue('hola');
   });
 });
+
+describe('Admin — words of a topic', () => {
+  it('lists, edits, moves and deletes words', async () => {
+    const { api } = renderWith(<Admin />);
+    const p = await panel('Слова');
+    expect(await p.findByText('hola')).toBeInTheDocument();
+    expect(api.words).toHaveBeenCalledWith(1);
+
+    fireEvent.click(p.getAllByRole('button', { name: 'Изменить' })[1]!);
+    fireEvent.change(p.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'учебник' } });
+    fireEvent.change(p.getByRole('textbox', { name: 'Заметка' }), { target: { value: '' } });
+    fireEvent.change(p.getByRole('combobox', { name: 'Тема' }), { target: { value: '' } });
+    fireEvent.click(p.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => {
+      expect(api.updateWord).toHaveBeenCalledWith(2, {
+        es: 'el libro',
+        ru: 'учебник',
+        topicId: null,
+      });
+    });
+
+    fireEvent.click(p.getAllByRole('button', { name: 'Изменить' })[0]!);
+    fireEvent.change(p.getByRole('textbox', { name: 'Заметка' }), { target: { value: 'saludo' } });
+    fireEvent.change(p.getByRole('combobox', { name: 'Тема' }), { target: { value: '2' } });
+    fireEvent.click(p.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => {
+      expect(api.updateWord).toHaveBeenLastCalledWith(1, {
+        es: 'hola',
+        ru: 'привет',
+        note: 'saludo',
+        topicId: 2,
+      });
+    });
+
+    fireEvent.click(p.getAllByRole('button', { name: 'Изменить' })[0]!);
+    fireEvent.click(p.getByRole('button', { name: 'Отмена' }));
+    expect(p.queryByRole('button', { name: 'Отмена' })).not.toBeInTheDocument();
+
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    fireEvent.click(p.getAllByRole('button', { name: 'Удалить' })[0]!);
+    await waitFor(() => {
+      expect(api.deleteWord).toHaveBeenCalledWith(1);
+    });
+
+    fireEvent.change(p.getByRole('combobox', { name: 'Показать' }), { target: { value: 'none' } });
+    await waitFor(() => {
+      expect(api.words).toHaveBeenLastCalledWith('none');
+    });
+  });
+
+  it('shows empty and failed lists', async () => {
+    renderWith(<Admin />, fakeApi({ words: vi.fn(() => Promise.resolve([])) }));
+    expect(await (await panel('Слова')).findByText('Здесь пока нет слов.')).toBeInTheDocument();
+  });
+
+  it('reports a list that failed to load', async () => {
+    renderWith(<Admin />, fakeApi({ words: vi.fn(() => Promise.reject(new Error('gone'))) }));
+    expect(await (await panel('Слова')).findByText(/gone/)).toBeInTheDocument();
+  });
+});

@@ -125,6 +125,8 @@ export const topicPatchSchema = z.strictObject({
   position: z.number().int().min(0).optional(),
 });
 export const wordCreateSchema = wordItemSchema.extend({ topicId: id.nullable().optional() });
+/** Edit a word: the same fields; a missing note clears it. */
+export const wordUpdateSchema = wordItemSchema.extend({ topicId: id.nullable() });
 export const importBodySchema = z.strictObject({
   topicId: id,
   items: z.array(z.unknown()).min(1).max(500),

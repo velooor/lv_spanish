@@ -37,6 +37,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Stats [R8] — 2026-12-14
 - [x] Admin: topics, import with preview, prompts with copy buttons, manual word [R1–R4] — 2026-12-14
 - [x] Settings with version and Android-only Upgrade [R12] — 2026-12-14
+- [x] Word list per topic on the admin page: browse, edit, move, delete [R14] — 2026-12-14 (gap from the end-of-phase review)
 
 ## Phase 5 — Android (Capacitor)
 
@@ -50,7 +51,6 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Backlog
 
-- Browse, edit and delete the words of a topic on the admin page (the API already deletes words) — found in the 2026-12-14 review
 - After the first deploy: try the production URL and an installed APK end to end, then set `API_BASE` (Q4)
 
 - Offline mode (cache words, queue answers) [R0 says online only for now]

@@ -5,6 +5,7 @@ import { AddWord } from './AddWord.tsx';
 import { ImportPanel } from './ImportPanel.tsx';
 import { PromptsPanel } from './PromptsPanel.tsx';
 import { TopicsPanel } from './TopicsPanel.tsx';
+import { WordsPanel } from './WordsPanel.tsx';
 
 export const Admin = () => {
   const api = useApi();
@@ -18,6 +19,7 @@ export const Admin = () => {
       <ImportPanel topics={topics} onSaved={reload} />
       <PromptsPanel />
       <AddWord topics={topics} onSaved={reload} />
+      <WordsPanel topics={topics} onChange={reload} />
     </>
   );
 };

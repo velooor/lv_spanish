@@ -21,6 +21,8 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
 - **R3. Prompts and schemas.** One AI prompt per kind is stored in the database and editable on the admin page. Buttons: **copy prompt**, **copy JSON schema**, **copy prompt + schema** (ready to paste into an AI chat). The JSON schemas are stored in the database too, seeded from the app's own schema (the one that validates imports), so they never disagree.
 - **R4. Manual word.** The learner adds one word (Spanish, Russian, optional note) by hand, either to the bank only or to a topic.
 
+- **R14. Word list.** For a topic (or the words without one), the learner sees its words and edits a word's Spanish, translation, note and topic, or deletes it with its progress. (Added 2026-12-14 from the end-of-phase review.)
+
 ## Training
 
 - **R5. Start.** Opening the app goes straight to training. On the very first open it shows word cards from the first topic. The learner picks the topics to train: one, several or all; the choice is remembered on the device.
