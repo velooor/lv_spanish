@@ -1,0 +1,62 @@
+# Architecture
+
+> Index: [docs/CLAUDE.md](CLAUDE.md) · requirements: [REQUIREMENTS.md](REQUIREMENTS.md) · endpoints: [API.md](API.md) · look: [DESIGN.md](DESIGN.md) · decision: [ADR 0002](adr/0002-stack-cloudflare-capacitor.md)
+
+## Components
+
+```
+apps/web (React + Vite) ──fetch /api──▶ apps/api (Cloudflare Worker, Hono) ──▶ D1 (SQLite)
+   │  same build, wrapped by Capacitor           │ also serves apps/web/dist as static assets
+   ▼                                             ▼
+Android APK (WebView, API = production URL)   packages/domain (pure: schemas, SRS, sessions)
+```
+
+- **`packages/domain`** — pure TypeScript, no I/O and no clock ("today" and a random function are passed in). Import schemas (zod, exported as JSON Schema), spaced repetition, session and match builders, distractors, verb forms. Used by both the Worker and the web app.
+- **`apps/api`** — the Worker. Validates every request with the domain schemas, reads and writes D1 through a small `Db` interface (the real D1 binding in production, `node:sqlite` in tests), and serves the web build from the same origin (`/` → SPA, `/api/*` → Hono).
+- **`apps/web`** — the single UI for web and Android (R0). On the web the API is the same origin; in the APK it is the production URL baked in at build time (`VITE_API_BASE`). `Capacitor.isNativePlatform()` shows the Android-only Upgrade button (the one deviation, REQUIREMENTS).
+- Online only: every answer is posted at once; nothing is cached on the device except the topic choice and mode (`localStorage`).
+
+## Database (D1, `apps/api/migrations/*.sql`)
+
+| Table           | Columns (key first)                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `topics`        | `id`, `title`, `position`, `created_at`                                                                                                         |
+| `words`         | `id`, `es`, `ru`, `note`, `topic_id` (nullable; deleting the topic sets it null), `created_at`; unique `(es, ru)`                               |
+| `grammar_items` | `id`, `topic_id`, `sentence` (one `___`), `answer`, `options` (JSON array of wrong options), `hint`, `explanation`; unique `(sentence, answer)` |
+| `verbs`         | `id`, `topic_id`, `infinitive`, `ru`, `tense`, `forms` (JSON array of 6: yo … ellos); unique `(infinitive, tense)`                              |
+| `progress`      | `(kind, item_id, direction)`, `box`, `due_on` (`YYYY-MM-DD`), `lapses`, `correct`, `wrong`, `last_seen`                                         |
+| `answers`       | `id`, `kind`, `item_id`, `direction`, `correct`, `answered_on` — a log for "answers today" and accuracy                                         |
+| `prompts`       | `kind` (`words`/`grammar`/`verbs`), `text`, `updated_at` — seeded once from the domain defaults, then edited by the learner                     |
+| `schemas`       | `kind`, `json` — written from the domain schema whenever it differs (on read), so the stored copy never disagrees with the code                 |
+
+`direction`: words `es-ru` / `ru-es`; grammar `gap`; verbs `p0`…`p5` (the person). A row in `progress` exists once an item was answered; no row means **new**.
+
+## Spaced repetition
+
+Pure functions in `packages/domain/src/srs.ts` (R7):
+
+- Boxes 0–6 wait `0, 1, 2, 4, 8, 16, 32` days (`INTERVALS`).
+- `review(state, correct, today)`: correct → box + 1 (max 6), `due_on = today + INTERVALS[box]`; wrong → box 0, `due_on = today`, `lapses + 1`. A correct answer to an item that is not yet due (extra practice) changes nothing but the counters, so practice can't push items away early; a wrong one still resets it.
+- `isDue(state, today)`: no state (new) or `due_on ≤ today`.
+- Priority (`priority`): due before new; among due, more lapses first, then lower box, then older `due_on`.
+
+## Sessions (`packages/domain/src/session.ts`)
+
+`buildSession({ words, grammar, verbs, progress, mode, today, size, rng })` returns a list of exercises; the client checks the answer at once (animations, no round trip) and posts it.
+
+- **mixed** (default): candidates are due/new items of every kind in the chosen topics, by priority. A new word gives a `learn` card followed later by a `choice` ES → RU; RU → ES comes once ES → RU left box 0. Every 8 exercises a `match` round is inserted when ≥ 5 words are available. Grammar `gap` and verb `verb` exercises are interleaved.
+- **learn**: `learn` cards of the chosen topics' words, new first; they don't change progress.
+- **test**: `choice` exercises for due/new words, both directions.
+- **match**: `match` rounds of 5 pairs, direction alternating.
+- **grammar** / **verbs**: only that kind.
+- **Nothing due**: the session falls back to practice (not-due items, soonest due first); the UI says "All caught up — practising".
+- Options: 4, exactly one correct; distractors from the same topic, then the whole bank, never equal to the answer text. Verb distractors: other persons' forms plus a regularised form (`regularForm`, for presente, indefinido, imperfecto and futuro).
+
+## Seeding
+
+On `GET /api/prompts` and `GET /api/schemas` the Worker inserts missing prompts (defaults in `packages/domain/src/prompts.ts`) and rewrites a stored schema that differs from the code's. No seed migration, no manual step.
+
+## Build and run
+
+- Local: `npm run preview` (root) builds the web app and runs `wrangler dev` on <http://localhost:8787> with a local D1 (migrations applied first). The Stop hook (re)starts it ([WORKFLOW §9](WORKFLOW.md#9-push-rules)).
+- CI/CD and releases: [WORKFLOW §10](WORKFLOW.md#10-cicd-githubworkflowsciyml-pinned-by-toolsreposrccitestts).

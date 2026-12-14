@@ -8,15 +8,51 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Repo at `~/dev/lv_spanish`, git on `main` — 2026-12-14
 - [x] Working setup carried over from lv_banking without the security parts (user's rule, 2026-12-14): CLAUDE tree, `docs/` (WORKFLOW, CODING_STANDARDS, TROUBLESHOOTING, PLAN, REQUIREMENTS, OPEN_QUESTIONS), Claude hooks (remember, merge guard, stop check), lefthook + tracked `.githooks` (pre-push refuses `main`), CI (`check`, `ai-review`), automerge workflow, PR template, AI review rules — 2026-12-14
 - [x] npm workspaces, TypeScript strict, ESLint strict-type-checked (zero warnings), Prettier, Vitest with coverage gates (80 % / 90 % domain) — 2026-12-14
-- [ ] **User** (Q1): create the GitHub repository and push `main`
-- [ ] **User** (Q2): repository secrets `ANTHROPIC_API_KEY` (AI review) and `AUTOMERGE_TOKEN` (automerge), if wanted
+- [x] GitHub repository `velooor/lv_spanish` (public) created by Claude on the user's order (Q1) — 2026-12-14
+- [ ] **User** (Q2, Q4, Q5): repository secrets for AI review, automerge, Cloudflare deploy and APK signing
 
-## Phase 1 — Requirements (waiting for the user)
+## Phase 1 — Requirements and stack (2026-12-14)
 
-- [ ] Write the user's requirements into `REQUIREMENTS.md` (R1…), with the open points in `OPEN_QUESTIONS.md`
-- [ ] Choose the stack and hosting from them (an ADR), then plan the phases here
-- [ ] Add the app's CI stages (browser tests, app build, deploy) to `ci.yml` and `ci.test.ts`, its build to the Stop hook's `BUILDS`, and the local preview commands to WORKFLOW §9
+- [x] Requirements R0–R13 written from the user's message, open points in `OPEN_QUESTIONS.md` — 2026-12-14
+- [x] Stack chosen: Worker + D1 + React/Vite + Capacitor (ADR 0002); `ARCHITECTURE.md`, `API.md`, `DESIGN.md` — 2026-12-14
+- [x] User's rules saved: deploy + APK release on every merge to `main`; every doc linked from another doc (checked by `claudeTree.test.ts`) — 2026-12-14
+
+## Phase 2 — Domain (`packages/domain`)
+
+- [ ] Import schemas (words, grammar, verbs) + JSON Schema export + default prompts [R2, R3]
+- [ ] Spaced repetition `review`, `isDue`, `priority` [R7]
+- [ ] Session builder (mixed, learn, test, match, grammar, verbs), distractors, verb forms [R5, R6]
+- [ ] Stats aggregation [R8]
+
+## Phase 3 — API (`apps/api`)
+
+- [ ] D1 migration, `Db` interface (D1 + `node:sqlite` for tests) [R0]
+- [ ] Topics, words, import, prompts/schemas with lazy seeding [R1–R4]
+- [ ] Session, answers, stats [R5–R8]
+
+## Phase 4 — Web (`apps/web`)
+
+- [ ] Theme, layout, nav, flag favicon [R9, R10]
+- [ ] Train: all modes with animations, topic picker [R5, R6]
+- [ ] Stats [R8]
+- [ ] Admin: topics, import with preview, prompts with copy buttons, manual word [R1–R4]
+- [ ] Settings with version and Android-only Upgrade [R12]
+
+## Phase 5 — Android (Capacitor)
+
+- [ ] Capacitor project, launcher icons from the flag, API base = production [R0, R10]
+
+## Phase 6 — CI/CD and local review
+
+- [ ] CI: `check` → `e2e` → `android` (APK artifact on PRs) → on `main`: `deploy` + `release` [R13]
+- [ ] Stop hook: rebuild and (re)start the local preview at http://localhost:8787 when work is ready
+- [ ] End-of-phase review of R0–R13 against the app
 
 ## Backlog
 
-Nothing yet.
+- Offline mode (cache words, queue answers) [R0 says online only for now]
+- Typed answers (write the word, not only choose)
+- Full verb conjugation tables (fill all six forms)
+- Stats charts over time
+- Undo an import
+- Pronunciation (speech synthesis `es-ES`)
