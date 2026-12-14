@@ -9,7 +9,7 @@ The as-built design system. Change it here in the same commit as the CSS.
 Dark only (R9). **Night in Spain**, built on lv_banking's main design points, which the user asked for on 2026-12-14 after calling the first design "boring":
 
 - **The background** (user, 2026-12-14), the same on web and Android:
-  - the Spanish flag across the page (red–gold–red, with softly blended edges);
+  - the user's photo of a waving Spanish flag with the coat of arms (`public/bg-flag.avif`, 1600 × 933, 48 KB), covering the page and cropped around the coat of arms on phones (`12% center`);
   - part of a big ring of EU stars (`public/bg-stars.svg`, centred on the right edge, so its left half sweeps across any screen);
   - a dark filter on top (`#070a12` at 86 %).
   - It is a fixed layer (`body::before`), so it stays still while the page scrolls.
