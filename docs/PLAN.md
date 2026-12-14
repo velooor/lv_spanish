@@ -64,6 +64,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [ ] **User**: install the APK on the phone and try Upgrade (needs the APK from this PR's merge)
 
 - [x] Redesign on lv_banking's main points (user: "the visual design is boring"): near-black glass, glow as meaning, Bricolage + Onest, the session runway, a glowing Progress hero with count-up, the floating nav with a gliding highlight [R9] — 2026-12-14; screenshots on phone and desktop
+- [x] Background: the Spanish flag and part of a big EU star ring under a dark filter, web and Android [R9] — 2026-12-14
 - [x] Keyboard-only web app: number keys, Enter, Space, ← →, Esc, key badges on desktop [R15] — 2026-12-14
 - [x] Icon: the Spanish flag in the ring of EU stars with Ñ; favicon and Android launcher icons regenerated [R10] — 2026-12-14; then no blue background and filling the whole square (user)
 

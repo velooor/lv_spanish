@@ -8,7 +8,11 @@ The as-built design system. Change it here in the same commit as the CSS.
 
 Dark only (R9). **Night in Spain**, built on lv_banking's main design points, which the user asked for on 2026-12-14 after calling the first design "boring":
 
-- **Deep near-black blue** page (`#070a12`) with two soft corner lights, rojo top-left and gualda bottom-right: the page's only decoration.
+- **The background** (user, 2026-12-14), the same on web and Android:
+  - the Spanish flag across the page (red–gold–red, with softly blended edges);
+  - part of a big ring of EU stars (`public/bg-stars.svg`, centred on the right edge, so its left half sweeps across any screen);
+  - a dark filter on top (`#070a12` at 86 %).
+  - It is a fixed layer (`body::before`), so it stays still while the page scrolls.
 - **One glass hero per screen.** On Train it is the exercise card, where the Spanish word is the boldest thing in the app. On Progress it is the "words known" number. Everything else is quiet: hairline-separated lists, not boxed cards.
 - **Glow as meaning, not decoration.** Green glows for right and known, rose for wrong, gold for new or due. The hero's corner light takes the state colour (`--state`, set through `:has(.option.ok|.bad)`), and every coloured state also has words or a ✓ / ✕ glyph.
 - **One orchestrated motion per screen:** the session runway rises once, staggered. Everything else moves only in answer to the learner.

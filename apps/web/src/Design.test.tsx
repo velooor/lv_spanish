@@ -1,7 +1,9 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import stars from '../public/bg-stars.svg?raw';
 import { Nav } from './Nav.tsx';
 import { Runway } from './screens/Runway.tsx';
+import css from './styles.css?raw';
 import { useCountUp } from './useCountUp.ts';
 
 describe('Runway (DESIGN.md)', () => {
@@ -64,5 +66,17 @@ describe('useCountUp', () => {
     act(() => frames.shift()?.(start + 1000));
     expect(result.current).toBe(10);
     expect(frames).toHaveLength(0);
+  });
+});
+
+describe('background (DESIGN.md, user 2026-12-14)', () => {
+  it('layers a dark filter over the EU star ring and the Spanish flag', () => {
+    const layer = /body::before \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(layer).toContain('position: fixed');
+    expect(layer.indexOf('rgb(7 10 18 / 0.86)')).toBeLessThan(
+      layer.indexOf("url('/bg-stars.svg')"),
+    );
+    expect(layer.indexOf("url('/bg-stars.svg')")).toBeLessThan(layer.indexOf('#c60b1e'));
+    expect(stars.match(/<polygon/g)).toHaveLength(12);
   });
 });

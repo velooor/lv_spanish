@@ -50,7 +50,9 @@ body {
   color: var(--text);
   font: 16px/1.5 var(--font-body);
 }
-/* Two soft lights in the corners, red and gold: the page's only decoration. */
+/* The background (user, 2026-12-14): the Spanish flag, part of a big ring of EU stars, all under a
+   dark filter. A fixed layer, so it stays put while the page scrolls (web and Android alike). The ring is
+   centred on the right edge, so its left half sweeps across any screen; the bands blend softly. */
 body::before {
   content: '';
   position: fixed;
@@ -58,8 +60,9 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60rem 30rem at -10% -10%, rgb(255 77 94 / 0.13), transparent 60%),
-    radial-gradient(50rem 30rem at 110% 105%, rgb(255 201 60 / 0.09), transparent 60%);
+    linear-gradient(rgb(7 10 18 / 0.86), rgb(7 10 18 / 0.86)),
+    url('/bg-stars.svg') no-repeat right -60vmax center / 120vmax 120vmax,
+    linear-gradient(#c60b1e 0 22%, #ffc400 28% 72%, #c60b1e 78%);
 }
 
 h1,

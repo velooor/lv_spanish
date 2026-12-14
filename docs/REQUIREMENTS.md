@@ -38,7 +38,7 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
 
 ## Look and platform
 
-- **R9. Dark theme** only, following lv_banking's main design points (user, 2026-12-14): glass hero, glow as meaning, one orchestrated motion, floating nav. Animations are welcome: card flip, right/wrong feedback, match pairs popping, screen transitions; all off under "reduce motion". [DESIGN.md](DESIGN.md).
+- **R9. Dark theme** only, following lv_banking's main design points (user, 2026-12-14): glass hero, glow as meaning, one orchestrated motion, floating nav. The web and Android background is the Spanish flag with part of a big EU star ring, under a dark filter (user, 2026-12-14). Animations are welcome: card flip, right/wrong feedback, match pairs popping, screen transitions; all off under "reduce motion". [DESIGN.md](DESIGN.md).
 - **R10. Name and icon.** The app is called **Español en marcha** (user, 2026-12-14; it replaced the working name "lv español"): page title, top bar, Android app name and release titles. The favicon and the Android launcher icon are the Spanish flag inside the ring of EU stars, with **Ñ** in the centre, no background, filling the whole square (user, 2026-12-14; [DESIGN.md § Icon](DESIGN.md#icon-r10)).
 - **R15. Keyboard only.** On the web the whole app works without a mouse (user, 2026-12-14): answers by number keys, Enter to go on, Space to flip a card, pairs by numbers, ← → between screens, Esc to close the topic picker, Tab for everything else. Details: [DESIGN.md § Keyboard](DESIGN.md#keyboard-r15).
 - **R11. No login.** No auth and no security work (user's rule, 2026-12-14).
