@@ -2,6 +2,7 @@
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { Capacitor } from '@capacitor/core';
 import { createContext, useContext } from 'react';
+import { fetchLatestTag } from './version.ts';
 
 /** The newest APK itself (R12): GitHub redirects it to the latest release's asset (ci.yml `release`). */
 export const LATEST_APK_URL =
@@ -15,6 +16,8 @@ export interface Platform {
   copy: (text: string) => Promise<void>;
   open: (url: string) => void;
   store: { get: (k: string) => string | null; set: (k: string, v: string) => void };
+  /** The newest release's tag on GitHub ("v1.26"), or null when it can't be read (R12). */
+  latestRelease: () => Promise<string | null>;
   /** Says Spanish text aloud (pronunciation); absent where the device has no speech. */
   speak?: (text: string) => void;
 }
@@ -55,6 +58,7 @@ export const browserPlatform = (): Platform => {
     today: () => localDay(new Date()),
     native,
     version: import.meta.env.VITE_APP_VERSION ?? 'dev',
+    latestRelease: () => fetchLatestTag(),
     copy: copyText,
     // In the Android app a plain navigation is what Capacitor hands to the system browser (which
     // downloads an APK); window.open in its WebView is not reliable. On the web: a new tab.

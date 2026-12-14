@@ -1,4 +1,4 @@
-import { DEFAULT_PROMPTS, jsonSchemaFor, seeded } from '@lvs/domain';
+import { DEFAULT_PROMPTS, jsonSchemaFor, PREVIOUS_PROMPTS, seeded } from '@lvs/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.ts';
 import type { D1Like } from './db.ts';
@@ -79,6 +79,8 @@ describe('words (R4)', () => {
     expect(w.body.topicId).toBeNull();
     await call('POST', '/words', { es: 'adiós', ru: 'пока', note: 'farewell', topicId: t.body.id });
     expect((await call('POST', '/words', { es: 'hola', ru: 'привет' })).status).toBe(409);
+    // Letter case and extra spaces don't make a new word.
+    expect((await call('POST', '/words', { es: ' Hola', ru: 'ПРИВЕТ' })).status).toBe(409);
     expect((await call('POST', '/words', { es: 'x', ru: 'y', topicId: 99 })).status).toBe(404);
     expect((await call<unknown[]>('GET', '/words')).body).toHaveLength(2);
     expect((await call<unknown[]>('GET', `/words?topic=${String(t.body.id)}`)).body).toHaveLength(
@@ -97,6 +99,10 @@ describe('words (R4)', () => {
     expect(moved.body).toMatchObject({ es: 'hola', topicId: t.body.id, note: 'informal' });
     expect(
       (await call('PUT', `/words/${String(w.body.id)}`, { es: 'adiós', ru: 'пока', topicId: null }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await call('PUT', `/words/${String(w.body.id)}`, { es: 'Adiós', ru: 'Пока', topicId: null }))
         .status,
     ).toBe(409);
     expect((await call('PUT', '/words/999', { es: 'x', ru: 'y', topicId: null })).status).toBe(404);
@@ -140,6 +146,31 @@ describe('import (R2)', () => {
     });
   });
 
+  it('skips near-duplicates: other letter case or extra spaces, in the bank and in the paste', async () => {
+    const { body: t } = await call<{ id: number }>('POST', '/topics', { title: 'T' });
+    await call('POST', '/words', { es: 'el libro', ru: 'книга' });
+    const items = [
+      { es: 'El  Libro', ru: 'Книга' },
+      { es: 'la mesa', ru: 'стол' },
+      { es: 'La Mesa ', ru: 'СТОЛ' },
+      { es: 'sí', ru: 'да' },
+      { es: 'si', ru: 'да' },
+    ];
+    const r = await call('POST', '/import/words', { topicId: t.id, items });
+    expect(r.body).toEqual({
+      added: 3,
+      items: ['la mesa — стол', 'sí — да', 'si — да'],
+      duplicates: ['El  Libro — Книга', 'La Mesa — СТОЛ'],
+    });
+    const verb = { infinitive: 'tener', ru: 'иметь', tense: 'presente', forms };
+    await call('POST', '/import/verbs', { topicId: t.id, items: [verb] });
+    const again = await call('POST', '/import/verbs', {
+      topicId: t.id,
+      items: [{ ...verb, infinitive: ' Tener' }],
+    });
+    expect(again.body).toMatchObject({ added: 0 });
+  });
+
   it('reports schema errors per item and unknown kinds or topics', async () => {
     const { body: t } = await call<{ id: number }>('POST', '/topics', { title: 'T' });
     const bad = await call<{ issues: { path: string }[] }>('POST', '/import/words', {
@@ -156,6 +187,15 @@ describe('import (R2)', () => {
 });
 
 describe('prompts and schemas (R3)', () => {
+  it('upgrades an untouched earlier default prompt, but keeps an edited one', async () => {
+    const old = PREVIOUS_PROMPTS.words[0] ?? '';
+    await DB.prepare("INSERT INTO prompts (kind, text) VALUES ('words', ?)").bind(old).run();
+    await DB.prepare("INSERT INTO prompts (kind, text) VALUES ('verbs', 'Mine')").run();
+    const p = (await call<{ kind: string; text: string }[]>('GET', '/prompts')).body;
+    expect(p.find((x) => x.kind === 'words')?.text).toBe(DEFAULT_PROMPTS.words);
+    expect(p.find((x) => x.kind === 'verbs')?.text).toBe('Mine');
+  });
+
   it('seeds defaults, keeps edits and stores the code schema', async () => {
     const p = await call<{ kind: string; text: string }[]>('GET', '/prompts');
     expect(p.body.map((x) => x.kind)).toEqual(['grammar', 'verbs', 'words']);

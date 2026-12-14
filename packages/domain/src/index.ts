@@ -1,4 +1,5 @@
 export * from './dates.ts';
+export * from './dedupe.ts';
 export * from './model.ts';
 export * from './prompts.ts';
 export * from './random.ts';

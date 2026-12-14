@@ -14,20 +14,21 @@ Android APK (WebView, API = production URL)   packages/domain (pure: schemas, SR
 - **`packages/domain`** — pure TypeScript, no I/O and no clock ("today" and a random function are passed in). Import schemas (zod, exported as JSON Schema), spaced repetition, session and match builders, distractors, verb forms. Used by both the Worker and the web app.
 - **`apps/api`** — the Worker. Validates every request with the domain schemas, reads and writes D1 through a small `Db` interface (the real D1 binding in production, `node:sqlite` in tests), and serves the web build from the same origin (`/` → SPA, `/api/*` → Hono).
 - **`apps/web`** — the single UI for web and Android (R0). On the web the API is the same origin; in the APK it is the production URL baked in at build time (`VITE_API_BASE`). Production: <https://lv-spanish.lv-api.workers.dev> (`apps/web/.env.android`; CI's repository variable `API_BASE` overrides it). The Android build goes to its own `dist-android/`, so `dist/` (the same-origin web build) is never pointed at production. It shares the Cloudflare account (and its free-plan limits) with lv_banking, but nothing else: Worker `lv-spanish` vs `lv-banking`, separate D1 databases, local preview port 8788 vs 8787. `Capacitor.isNativePlatform()` shows the Android-only Upgrade button (the one deviation, REQUIREMENTS).
+- **Outside calls from the app**: only two. Settings in the Android app asks GitHub's public API for the latest release (`api.github.com/repos/velooor/lv_spanish/releases/latest`, no token; `src/version.ts`, R12). Pronunciation uses the device's own speech, not a web service (R16).
 - Online only: every answer is posted at once; nothing is cached on the device except the topic choice and mode (`localStorage`).
 
 ## Database (D1, `apps/api/migrations/*.sql`)
 
-| Table           | Columns (key first)                                                                                                                             |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `topics`        | `id`, `title`, `position`, `created_at`                                                                                                         |
-| `words`         | `id`, `es`, `ru`, `note`, `topic_id` (nullable; deleting the topic sets it null), `created_at`; unique `(es, ru)`                               |
-| `grammar_items` | `id`, `topic_id`, `sentence` (one `___`), `answer`, `options` (JSON array of wrong options), `hint`, `explanation`; unique `(sentence, answer)` |
-| `verbs`         | `id`, `topic_id`, `infinitive`, `ru`, `tense`, `forms` (JSON array of 6: yo … ellos); unique `(infinitive, tense)`                              |
-| `progress`      | `(kind, item_id, direction)`, `box`, `due_on` (`YYYY-MM-DD`), `lapses`, `correct`, `wrong`, `last_seen`                                         |
-| `answers`       | `id`, `kind`, `item_id`, `direction`, `correct`, `answered_on` — a log for "answers today" and accuracy                                         |
-| `prompts`       | `kind` (`words`/`grammar`/`verbs`), `text`, `updated_at` — seeded once from the domain defaults, then edited by the learner                     |
-| `schemas`       | `kind`, `json` — written from the domain schema whenever it differs (on read), so the stored copy never disagrees with the code                 |
+| Table           | Columns (key first)                                                                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `topics`        | `id`, `title`, `position`, `created_at`                                                                                                                                                                          |
+| `words`         | `id`, `es`, `ru`, `note`, `topic_id` (nullable; deleting the topic sets it null), `created_at`; unique `(es, ru)`, and the API also refuses a copy differing only in letter case or spaces (domain `dupKey`, R2) |
+| `grammar_items` | `id`, `topic_id`, `sentence` (one `___`), `answer`, `options` (JSON array of wrong options), `hint`, `explanation`; unique `(sentence, answer)`                                                                  |
+| `verbs`         | `id`, `topic_id`, `infinitive`, `ru`, `tense`, `forms` (JSON array of 6: yo … ellos); unique `(infinitive, tense)`                                                                                               |
+| `progress`      | `(kind, item_id, direction)`, `box`, `due_on` (`YYYY-MM-DD`), `lapses`, `correct`, `wrong`, `last_seen`                                                                                                          |
+| `answers`       | `id`, `kind`, `item_id`, `direction`, `correct`, `answered_on` — a log for "answers today" and accuracy                                                                                                          |
+| `prompts`       | `kind` (`words`/`grammar`/`verbs`), `text`, `updated_at` — seeded once from the domain defaults, then edited by the learner                                                                                      |
+| `schemas`       | `kind`, `json` — written from the domain schema whenever it differs (on read), so the stored copy never disagrees with the code                                                                                  |
 
 `direction`: words `es-ru` / `ru-es`; grammar `gap`; verbs `p0`…`p5` (the person). A row in `progress` exists once an item was answered; no row means **new**.
 
@@ -54,7 +55,7 @@ Pure functions in `packages/domain/src/srs.ts` (R7):
 
 ## Seeding
 
-On `GET /api/prompts` and `GET /api/schemas` the Worker inserts missing prompts (defaults in `packages/domain/src/prompts.ts`) and rewrites a stored schema that differs from the code's. No seed migration, no manual step.
+On `GET /api/prompts` and `GET /api/schemas` the Worker inserts missing prompts (defaults in `packages/domain/src/prompts.ts`), upgrades a stored prompt still equal to an earlier default (`PREVIOUS_PROMPTS`; an edited prompt is kept) and rewrites a stored schema that differs from the code's. No seed migration, no manual step.
 
 ## Build and run
 

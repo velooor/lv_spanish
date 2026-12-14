@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PROMPTS, promptWithSchema } from './prompts.ts';
+import { DEFAULT_PROMPTS, PREVIOUS_PROMPTS, PROMPT_EXAMPLES, promptWithSchema } from './prompts.ts';
 import {
   answersBodySchema,
+  importFileSchema,
   itemLabel,
   jsonSchemaFor,
   KINDS,
@@ -68,6 +69,24 @@ describe('JSON Schema and prompts', () => {
       expect(s.properties.items).toBeDefined();
     }
     expect(jsonSchemaFor('verbs')).toContain('"vosotros"');
+  });
+
+  it('asks for the article on every noun and no repeated words (user, 2026-12-14)', () => {
+    expect(DEFAULT_PROMPTS.words).toContain('EVERY noun MUST start with its definite article');
+    expect(DEFAULT_PROMPTS.words).toContain('each Spanish word appears once');
+    expect(PREVIOUS_PROMPTS.words).not.toContain(DEFAULT_PROMPTS.words);
+  });
+
+  it('gives every prompt examples that pass its own import schema', () => {
+    for (const kind of KINDS) {
+      expect(importFileSchema(kind).safeParse({ items: PROMPT_EXAMPLES[kind] }).success).toBe(true);
+      expect(DEFAULT_PROMPTS[kind]).toContain('Example of the expected output');
+      expect(DEFAULT_PROMPTS[kind]).toContain(JSON.stringify(PROMPT_EXAMPLES[kind][0]));
+      expect(PREVIOUS_PROMPTS[kind]).not.toContain(DEFAULT_PROMPTS[kind]);
+      expect(PREVIOUS_PROMPTS[kind].length).toBeGreaterThan(0);
+    }
+    // Every example noun carries its article (the words prompt's own rule).
+    expect(PROMPT_EXAMPLES.words[0]?.es).toBe('el libro');
   });
 
   it('joins a prompt with its schema', () => {

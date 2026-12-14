@@ -55,6 +55,32 @@ describe('Settings (R12)', () => {
     expect(LATEST_APK_URL).toMatch(/\/releases\/latest\/download\/lv-espanol\.apk$/);
   });
 
+  it('says when a newer version exists, and makes Upgrade the main button', async () => {
+    const platform = fakePlatform({
+      native: true,
+      version: '1.20',
+      latestRelease: vi.fn(() => Promise.resolve('v1.26')),
+    });
+    renderWith(<Settings />, fakeApi(), platform);
+    expect(screen.getByRole('status')).toHaveTextContent('Проверяю');
+    expect(await screen.findByText('Есть новая версия: 1.26.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Обновить приложение' })).not.toHaveClass('ghost');
+  });
+
+  it('says the app is current, or that the check failed', async () => {
+    const current = fakePlatform({
+      native: true,
+      version: '1.26',
+      latestRelease: vi.fn(() => Promise.resolve('v1.26')),
+    });
+    const { unmount } = renderWith(<Settings />, fakeApi(), current);
+    expect(await screen.findByText('У вас последняя версия.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Обновить приложение' })).toHaveClass('ghost');
+    unmount();
+    renderWith(<Settings />, fakeApi(), fakePlatform({ native: true, version: '1.26' }));
+    expect(await screen.findByText('Не удалось проверить новую версию.')).toBeInTheDocument();
+  });
+
   it('says the web is always current', () => {
     renderWith(<Settings />);
     expect(screen.queryByRole('button', { name: 'Обновить приложение' })).not.toBeInTheDocument();

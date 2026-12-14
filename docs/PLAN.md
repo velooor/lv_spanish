@@ -73,14 +73,19 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 8 — Backlog, first round (branch `feat/backlog-1`, user: "go on backlog", 2026-12-14)
 
+- [x] Icon: bigger stars (user: "stars should be bigger"), favicon and Android launcher icons regenerated [R10] — 2026-12-14; checked at 16 and 32 px on light and dark
+- [x] No duplicates in the database: imports and hand-added words ignore letter case and extra spaces when comparing (user) [R2, R4] — 2026-12-14; production had no words yet, so nothing to clean
+- [x] The words prompt requires the article on every noun; untouched stored prompts upgrade to the new default [R3] — 2026-12-14
+- [x] Every prompt ends with an example of the expected JSON, valid against its schema (`PROMPT_EXAMPLES`) [R3] — 2026-12-14
+- [x] Settings says whether a newer APK exists (GitHub's latest release vs the installed version) [R12] — 2026-12-14
 - [x] Pronunciation: 🔊 and S say the Spanish aloud; native text-to-speech in the app, the browser's speech on the web [R16] — 2026-12-14
 
 ## Backlog
 
+- **Accounts (user, 2026-12-14: "I am going to share the app with others"):** sign in with Google; each person gets their own progress and statistics. This is a deliberate exception to R11 (no login) and the no-security rule, asked for by the user. Open points for later: whether the word bank and topics are shared or per person, and who may edit materials.
 - Offline mode (cache words, queue answers) [R0 says online only for now]
 - Typed answers (write the word, not only choose)
 - Full verb conjugation tables (fill all six forms)
 - Stats charts over time
 - Undo an import
 - Swipe between screens and pull to refresh, as in lv_banking (not part of the 2026-12-14 redesign)
-- Settings: say whether a newer APK exists (compare with GitHub's latest release) before offering Upgrade

@@ -69,6 +69,7 @@ export const fakePlatform = (over: Partial<Platform> = {}): Platform => {
     today: () => '2026-12-14',
     native: false,
     version: '42',
+    latestRelease: vi.fn(() => Promise.resolve(null)),
     copy: vi.fn(() => Promise.resolve()),
     open: vi.fn(),
     store: { get: (k) => store.get(k) ?? null, set: (k, v) => store.set(k, v) },
