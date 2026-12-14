@@ -6,35 +6,37 @@ The as-built design system. Change it here in the same commit as the CSS.
 
 ## Direction
 
-Dark only (R9), warm and calm: a night-time study desk lit by the Spanish flag. One clear task per screen, big touch targets (≥ 48 px), thumb-reachable actions at the bottom on phones. Red and yellow are accents, never large fields.
+Dark only (R9): a Spanish textbook at night. Deep indigo ink, cobalt azulejo tiles, saffron for actions; flag red only in the logo mark. One clear task per screen, big touch targets (≥ 48 px), bottom nav on phones. The one bold element is the Spanish word, set large in Fraunces (bundled, no CDN) on a card with a thin azulejo band along the top; everything else stays quiet. (Revised 2026-12-14 from a warm-black/red draft, which read as a generic dark theme.)
 
 ## Tokens (CSS variables in `:root`)
 
-| Token                       | Value                      | Use                                  |
-| --------------------------- | -------------------------- | ------------------------------------ |
-| `--bg`                      | `#14110f`                  | page                                 |
-| `--surface` / `--surface-2` | `#1f1a17` / `#2a231f`      | cards, inputs / raised, hover        |
-| `--line`                    | `#3a312b`                  | borders                              |
-| `--text` / `--muted`        | `#f4ece4` / `#a89a8c`      | text / secondary                     |
-| `--red` / `--yellow`        | `#e63946` / `#f1bf00`      | Spanish accents: brand, focus, today |
-| `--ok` / `--bad`            | `#3ecf8e` / `#ff5a5f`      | right / wrong feedback               |
-| `--radius` / `--radius-lg`  | `12px` / `20px`            | controls / cards                     |
-| `--font`                    | system UI stack            | everything; headings 800, tight      |
-| `--ease`                    | `cubic-bezier(.2,.8,.2,1)` | all transitions                      |
+| Token                       | Value                      | Use                                          |
+| --------------------------- | -------------------------- | -------------------------------------------- |
+| `--bg`                      | `#141a2e`                  | page, top bar                                |
+| `--surface` / `--surface-2` | `#1c2340` / `#252e52`      | cards, panels, inputs / options, tiles       |
+| `--line`                    | `#34406b`                  | borders                                      |
+| `--text` / `--muted`        | `#f3efe6` / `#9aa3c4`      | text / secondary                             |
+| `--cobalt`                  | `#3d6fe0`                  | azulejo band, active pill, option hover      |
+| `--saffron`                 | `#f2b632`                  | primary buttons, active tab, focus, progress |
+| `--red`                     | `#c60b1e`                  | flag only                                    |
+| `--ok` / `--bad`            | `#46c39a` / `#ff6b6b`      | right / wrong feedback                       |
+| `--radius` / `--radius-lg`  | `10px` / `22px`            | controls / exercise cards                    |
+| `--serif` / `--sans`        | Fraunces Variable / system | Spanish words, headings / UI                 |
+| `--ease`                    | `cubic-bezier(.2,.8,.2,1)` | all transitions                              |
 
-Focus: 2 px `--yellow` outline, offset 2 px. Spanish words are set in `--text` bold; Russian in regular weight.
+Focus: 2 px `--saffron` outline, offset 2 px. Spanish words: Fraunces 600; Russian: sans 500. UI text is Russian.
 
 ## Layout and screens
 
-- **Top bar**: flag mark + "lv español", topic chip (opens the topic picker sheet). **Bottom nav** (phone) / top tabs (≥ 720 px): Train · Stats · Admin · Settings.
-- **Train**: mode pills (Mixed, Learn, Test, Match, Grammar, Verbs), progress bar of the session, one exercise card centred, max width 560 px. Empty/caught-up state with a short message.
+- **Top bar**: flag mark + "lv español". **Bottom nav** (phone, < 720 px) / tabs in the top bar (wider): Учить · Прогресс · Материалы · Настройки. The top bar has no `backdrop-filter` (it would trap the fixed nav).
+- **Train**: topic chip (opens the topic picker sheet), mode pills (Mixed, Learn, Test, Match, Grammar, Verbs), progress bar of the session, one exercise card centred, max width 560 px. Empty/caught-up state with a short message.
 - **Stats**: a row of totals, then one card per topic with a stacked bar (new / learning / known) and due + struggling counts.
 - **Admin**: sections Topics (list with ↑ ↓, rename, delete), Import (topic select, kind tabs, textarea, Validate → preview table → Save), Prompts (kind tabs, editable textarea, Save, Copy prompt, Copy schema, Copy prompt + schema), Add word.
 - **Settings**: app version; Android only: Upgrade button (R12).
 
 ## Components (twins: copy these)
 
-- `.btn` (primary: red fill; `.btn.ghost`: outline; `.btn.small`), `.pill` (mode and kind tabs; `.pill.active` yellow underline), `.card`, `.option` (answer button: `.ok` / `.bad` states), `.flip` (learn card), `.match-grid` with `.tile` (`.picked`, `.done`, `.bad`), `.toast` (copy confirmation, errors), `.sheet` (topic picker), `.bar` (progress / stats).
+- `.btn` (primary: saffron fill; `.btn.ghost`: outline; `.btn.small`, `.btn.danger`, `.btn.wide`), `.pill` (mode and kind tabs; `aria-pressed=true` cobalt), `.field` (label + input/select/textarea), `.panel`, `.card`, `.option` (answer button: `.ok` / `.bad` states), `.flip` (learn card), `.match-grid` with `.tile` (`.picked`, `.done`, `.bad`), `.toast` (copy confirmation, errors), `.sheet` (topic picker), `.bar` (progress / stats).
 
 ## Motion
 
