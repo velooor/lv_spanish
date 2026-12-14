@@ -53,9 +53,13 @@ body {
 /* The background (user, 2026-12-14): the Spanish flag, part of a big ring of EU stars, all under a
    dark filter. A fixed layer, so it stays put while the page scrolls (web and Android alike). The flag is
    the user's photo of a waving flag (public/bg-flag.avif), cropped around the coat of arms on phones; the
-   ring is centred just beyond the right edge, so its left arc sits in EU blue on any screen; the blue fades
+   ring's centre sits a quarter radius beyond the right edge, so five stars of its left arc (at least
+   four, user 2026-12-14) show in EU blue on any screen (bg-stars.svg: radius 380 of 1000, hence
+   size = ring / 0.38 and offset = ring * 0.25 + size / 2); the blue fades
    into the flag towards the left (user, 2026-12-14). */
 body::before {
+  /* The star ring's radius: it fits the height (stars at ±60° stay in view) and narrow phones. */
+  --ring: min(40vh, 60vw);
   content: '';
   position: fixed;
   inset: 0;
@@ -63,7 +67,8 @@ body::before {
   pointer-events: none;
   background:
     linear-gradient(rgb(7 10 18 / 0.86), rgb(7 10 18 / 0.86)),
-    url('/bg-stars.svg') no-repeat right -60vmax center / 100vmax 100vmax,
+    url('/bg-stars.svg') no-repeat right calc(var(--ring) * -1.566) center /
+      calc(var(--ring) * 2.632) auto,
     linear-gradient(to right, transparent 25%, rgb(0 51 153 / 0.85) 62%, #003399 85%),
     url('/bg-flag.avif') 12% center / cover no-repeat #3a0a10;
 }

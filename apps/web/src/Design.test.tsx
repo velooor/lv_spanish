@@ -80,5 +80,11 @@ describe('background (DESIGN.md, user 2026-12-14)', () => {
     expect(layer.indexOf("url('/bg-stars.svg')")).toBeLessThan(layer.indexOf('#003399'));
     expect(layer.indexOf('#003399')).toBeLessThan(layer.indexOf("url('/bg-flag.avif')"));
     expect(stars.match(/<polygon/g)).toHaveLength(12);
+    // At least four stars near the right edge (user, 2026-12-14): the ring follows the screen and its
+    // centre sits a quarter radius past the right edge (size = ring / 0.38, offset = 0.25 + 1.316).
+    expect(layer).toContain('--ring: min(40vh, 60vw)');
+    expect(layer).toContain('right calc(var(--ring) * -1.566) center');
+    expect(layer).toContain('calc(var(--ring) * 2.632) auto');
+    expect(stars).toContain('viewBox="0 0 1000 1000"');
   });
 });
