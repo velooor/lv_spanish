@@ -775,6 +775,22 @@ a {
   font-size: 1.05rem;
   font-weight: 500;
 }
+/* Settings: the newer-version line (R12); newer glows gualda, current is calm green. */
+.update {
+  margin: 0.5rem 0;
+  font-weight: 600;
+}
+.update.newer {
+  color: var(--gualda);
+  text-shadow: 0 0 14px rgb(255 201 60 / 0.35);
+}
+.update.current {
+  color: var(--good);
+}
+.update.checking,
+.update.unknown {
+  color: var(--muted);
+}
 .hero-learning {
   margin-top: 0.6rem;
   max-width: 34rem;

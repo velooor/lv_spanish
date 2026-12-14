@@ -14,6 +14,7 @@
 | `src/admin/`      | Materials: topics, JSON import, prompts with copy buttons, manual word |
 | `src/api.ts`      | Client for docs/API.md, given through context (tests pass a fake)      |
 | `src/platform.ts` | Date, clipboard, storage, native flag, version, speech (injectable)    |
+| `src/version.ts`  | App versions (1.<run>) and the latest-release check (R12)              |
 | `src/styles.css`  | The design system of docs/DESIGN.md                                    |
 | `public/icon.svg` | The icon master: flag in EU stars with Ñ; favicon and top bar (R10)    |
 | `assets/*.png`    | Icon and splash sources rendered from icon.svg (DESIGN.md § Icon)      |

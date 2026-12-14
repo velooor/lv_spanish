@@ -74,6 +74,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 ## Phase 8 — Backlog, first round (branch `feat/backlog-1`, user: "go on backlog", 2026-12-14)
 
 - [x] Icon: bigger stars (user: "stars should be bigger"), favicon and Android launcher icons regenerated [R10] — 2026-12-14; checked at 16 and 32 px on light and dark
+- [x] Settings says whether a newer APK exists (GitHub's latest release vs the installed version) [R12] — 2026-12-14
 - [x] Pronunciation: 🔊 and S say the Spanish aloud; native text-to-speech in the app, the browser's speech on the web [R16] — 2026-12-14
 
 ## Backlog
@@ -84,4 +85,3 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - Stats charts over time
 - Undo an import
 - Swipe between screens and pull to refresh, as in lv_banking (not part of the 2026-12-14 redesign)
-- Settings: say whether a newer APK exists (compare with GitHub's latest release) before offering Upgrade

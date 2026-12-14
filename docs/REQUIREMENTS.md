@@ -44,7 +44,7 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
 - **R16. Pronunciation.** Every Spanish word, phrase and verb form can be heard: a 🔊 button beside it, or the S key. It speaks Spanish (`es-ES`), slightly slowly. In the Android app it uses the phone's own text-to-speech; on the web, the browser's. The button is hidden where the device has no speech (user, 2026-12-14: from the backlog).
   - Where it shows: the Spanish prompt of an ES → RU question at once; in RU → ES, grammar and verb exercises after the answer (the answer is Spanish, so it would give it away); on the back of a learn card.
 - **R11. No login.** No auth and no security work (user's rule, 2026-12-14).
-- **R12. Upgrade.** The Android settings show the app version and an **Upgrade** button that downloads the latest APK from GitHub (`releases/latest/download/lv-espanol.apk`, through the system browser); opening the file installs it over the current app.
+- **R12. Upgrade.** The Android settings show the app version and an **Upgrade** button that downloads the latest APK from GitHub (`releases/latest/download/lv-espanol.apk`, through the system browser); opening the file installs it over the current app. Settings first asks GitHub for the latest release and says whether it is newer than the installed version (compared by run number, so 1.10 is newer than 1.9), or that the check failed; the button stays available either way (user, 2026-12-14: from the backlog).
 - **R13. CI/CD.** GitHub (public repository `velooor/lv_spanish`). Every pull request runs the checks and builds an APK. **Every merge to `main` deploys to production and publishes a new APK release** (user's rule, 2026-12-14).
 
 ## Deviations (intentional)
