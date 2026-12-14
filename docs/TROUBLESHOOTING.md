@@ -8,6 +8,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Git and GitHub
 
+- **The `deploy` job fails: `Invalid format for Authorization header [code: 6111]` / `Authentication error [code: 10000]`.** · The `CLOUDFLARE_API_TOKEN` secret didn't hold a bare API token (a space, line break, quotes, `Bearer`, or the token's id instead of its value). · Roll the token in the Cloudflare dashboard (Workers Scripts: Edit + D1: Edit), set it again with `gh secret set CLOUDFLARE_API_TOKEN -R velooor/lv_spanish`, pasting only the value; the next merge deploys. · 2026-12-14
+
 - **The first push of `main` to a new GitHub repo is refused** by `.githooks/pre-push` (`protectMain.ts`). · The hook protects `main` always, including the very first push. · Push the commit to a `bootstrap` branch, create `main` from its SHA with `gh api repos/<owner>/<repo>/git/refs -f ref=refs/heads/main -f sha=<sha>`, set it as default, delete `bootstrap`. Pushing `.github/workflows` also needs the `workflow` scope: `gh auth refresh -h github.com -s workflow`. · 2026-12-14
 
 - **A lefthook pre-push command never runs (`○ no matching push files`).** · Lefthook 2.3 skips pre-push commands when it finds no new pushed files. · Rules that must always run go in the tracked `.githooks/pre-push` before `lefthook run pre-push` (`core.hooksPath=.githooks`, `no_auto_install: true`). Test hooks against a throwaway bare remote in the scratchpad, not `--dry-run` alone. · 2026-12-11
