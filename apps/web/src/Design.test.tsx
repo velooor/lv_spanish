@@ -71,7 +71,8 @@ describe('useCountUp', () => {
 
 describe('background (DESIGN.md, user 2026-12-14)', () => {
   it('layers a dark filter over the EU star ring and the Spanish flag', () => {
-    const layer = /body::before \{[^}]*\}/.exec(css)?.[0] ?? '';
+    // Whitespace collapsed: Prettier may wrap the layers anywhere.
+    const layer = (/body::before \{[^}]*\}/.exec(css)?.[0] ?? '').replace(/\s+/g, ' ');
     expect(layer).toContain('position: fixed');
     expect(layer.indexOf('rgb(7 10 18 / 0.86)')).toBeLessThan(
       layer.indexOf("url('/bg-stars.svg')"),
@@ -80,10 +81,12 @@ describe('background (DESIGN.md, user 2026-12-14)', () => {
     expect(layer.indexOf("url('/bg-stars.svg')")).toBeLessThan(layer.indexOf('#003399'));
     expect(layer.indexOf('#003399')).toBeLessThan(layer.indexOf("url('/bg-flag.avif')"));
     expect(stars.match(/<polygon/g)).toHaveLength(12);
-    // At least four stars near the right edge (user, 2026-12-14): the ring follows the screen and its
-    // centre sits a quarter radius past the right edge (size = ring / 0.38, offset = 0.25 + 1.316).
-    expect(layer).toContain('--ring: min(40vh, 60vw)');
-    expect(layer).toContain('right calc(var(--ring) * -1.566) center');
+    // A big ring, at least four stars near the right edge (user, 2026-12-14): its centre sits 0.4
+    // radius past the right edge, at 40 % of the height (size = ring / 0.38).
+    expect(layer).toContain('--ring: min(65vh, 90vw)');
+    expect(layer).toContain(
+      'right calc(var(--ring) * -1.716) top calc(40vh - var(--ring) * 1.316)',
+    );
     expect(layer).toContain('calc(var(--ring) * 2.632) auto');
     expect(stars).toContain('viewBox="0 0 1000 1000"');
   });
