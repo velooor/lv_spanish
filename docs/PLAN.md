@@ -46,9 +46,12 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 - [x] CI: `check` → `e2e` → `android` (APK artifact on PRs) → on `main`: `deploy` + `release` [R13] — 2026-12-14; deploy and release wait for the secrets (Q4, Q5)
 - [x] Stop hook: rebuild and (re)start the local preview at http://localhost:8788 when work is ready — 2026-12-14
-- [ ] End-of-phase review of R0–R13 against the app
+- [x] End-of-phase review of R0–R13 against the app — 2026-12-14: R0–R12 met on the local preview and in tests; R13 waits for the Cloudflare and signing secrets (Q4, Q5). Gaps found go to the backlog below (word list per topic, the first real deploy check)
 
 ## Backlog
+
+- Browse, edit and delete the words of a topic on the admin page (the API already deletes words) — found in the 2026-12-14 review
+- After the first deploy: try the production URL and an installed APK end to end, then set `API_BASE` (Q4)
 
 - Offline mode (cache words, queue answers) [R0 says online only for now]
 - Typed answers (write the word, not only choose)
