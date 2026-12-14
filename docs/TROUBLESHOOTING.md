@@ -18,6 +18,9 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Tooling, lint and TypeScript
 
+- **`npx cap …` fails: "The Capacitor CLI requires NodeJS >=24.0.0".** · Capacitor 9 needs Node 24; the repo runs Node 22 (`.nvmrc`). · Stay on Capacitor 8 (`^8.7.1`) until the repo moves to Node 24. · 2026-12-14
+- **A screen test passes locally but fails in CI ("¡Muy bien!" without the score).** · A `useEffect` that reset the score when the session loaded could run after the first answer on a slow runner. · Each session round is its own component keyed by round number, so state starts fresh by remounting (`Train.tsx` `RoundView`). · 2026-12-14
+
 - **`wrangler dev` fails with "Address already in use (localhost:8787)"**, or the page shows another app. · lv_banking's local preview uses 8787. · lv_spanish's preview runs on **8788**. · 2026-12-14
 - **A `position: fixed` bottom nav sticks to the top bar.** · `backdrop-filter` (like `transform`) on an ancestor makes it the containing block for fixed children. · No `backdrop-filter` on `.topbar` (`apps/web/src/styles.css`). · 2026-12-14
 

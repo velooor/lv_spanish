@@ -12,15 +12,11 @@ Optional: `ANTHROPIC_API_KEY` turns on the AI review job; `AUTOMERGE_TOKEN` (fin
 
 ### Q4. Cloudflare account for deploys (asked 2026-12-14)
 
-The deploy job (R13) needs two repository secrets: `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers" plus D1 edit) and `CLOUDFLARE_ACCOUNT_ID`. The D1 database `lv_spanish` must exist once: `npx wrangler login`, then `npx wrangler d1 create lv_spanish` and put its `database_id` into `apps/api/wrangler.jsonc` (Claude can do this once you have logged in: run `! npx wrangler login`). Until then, deploy skips and the APK points at the planned URL `https://lv-spanish.<your-subdomain>.workers.dev`, which needs to be confirmed (it is the `VITE_API_BASE` variable in `ci.yml`).
+The deploy job (R13) needs two repository secrets: `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers" plus D1 edit) and `CLOUDFLARE_ACCOUNT_ID`. The D1 database `lv_spanish` must exist once: `npx wrangler login`, then `npx wrangler d1 create lv_spanish` and put its `database_id` into `apps/api/wrangler.jsonc` (Claude can do this once you have logged in: run `! npx wrangler login`). Until then, deploy skips. The APK calls `https://lv-spanish.velooor.workers.dev` (a guess at your workers.dev subdomain): after the first deploy, set the repository variable `API_BASE` to the real URL (`gh variable set API_BASE -b https://lv-spanish.<subdomain>.workers.dev`).
 
 ### Q5. Android signing key (asked 2026-12-14)
 
 APK upgrades install over the old app only if every release is signed with the same key. Claude can generate a keystore and store it as secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) with `gh secret set`, on your OK. Keep a backup of the keystore file somewhere safe outside the repo (losing it means uninstalling the app once). Until then the release job skips and PRs build a debug APK.
-
-### Q6. GitHub token scope `workflow` (asked 2026-12-14)
-
-Pushing files under `.github/workflows` needs the `workflow` scope on the `gh` token: run `! gh auth refresh -h github.com -s workflow`. Until then nothing can be pushed.
 
 ### Q7. Admin page open on the internet (FYI, asked 2026-12-14)
 
@@ -35,6 +31,10 @@ Which student's book and topic come first? An example of your homework helps tun
 The Android SDK is not installed on this Mac, so APKs are built in CI only; install Android Studio to run the app locally.
 
 ## Resolved
+
+### Q6. GitHub token scope `workflow` — 2026-12-14
+
+Granted by the user (`gh auth refresh -s workflow`); pushes of `.github/workflows` work.
 
 ### Q1. GitHub repository — 2026-12-14
 

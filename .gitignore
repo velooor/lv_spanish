@@ -37,3 +37,10 @@ playwright-report/
 
 # Local wrangler state (local D1, caches)
 .wrangler/
+
+# Android signing keys never enter the repo (OPEN_QUESTIONS Q5)
+*.jks
+*.keystore
+/.wrangler-e2e/
+/apps/web/test-results/
+/apps/web/playwright-report/

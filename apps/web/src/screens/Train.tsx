@@ -1,6 +1,6 @@
 /** Training (R5, R6): topic chip, mode pills, one exercise at a time, then a summary. */
 import { type Answer, type Mode, MODES, type Session } from '@lvs/domain';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { type Topic, useApi } from '../api.ts';
 import { ExerciseView } from '../exercises/ExerciseView.tsx';
 import { usePlatform } from '../platform.ts';
@@ -86,21 +86,37 @@ export const Train = () => {
   );
 };
 
+/** Each round is its own component, so its position and score start fresh on remount. */
 const SessionView = ({ topics, mode }: { topics: number[]; mode: Mode }) => {
+  const [round, setRound] = useState(0);
+  return (
+    <RoundView
+      key={round}
+      topics={topics}
+      mode={mode}
+      onAgain={() => {
+        setRound((r) => r + 1);
+      }}
+    />
+  );
+};
+
+interface RoundProps {
+  topics: number[];
+  mode: Mode;
+  onAgain: () => void;
+}
+
+const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
   const api = useApi();
   const platform = usePlatform();
   const toast = useToast();
-  const [round, setRound] = useState(0);
   const { data: session, error } = useAsync<Session>(
     () => api.session(topics, mode, platform.today()),
-    [round],
+    [],
   );
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState({ right: 0, total: 0 });
-  useEffect(() => {
-    setIndex(0);
-    setScore({ right: 0, total: 0 });
-  }, [session]);
 
   const onAnswers = useCallback(
     (answers: Answer[]) => {
@@ -131,29 +147,7 @@ const SessionView = ({ topics, mode }: { topics: number[]; mode: Mode }) => {
       </div>
     );
   const current = exercises[index];
-  if (!current)
-    return (
-      <div className="card done-card">
-        <h2>¡Muy bien!</h2>
-        {score.total > 0 && (
-          <>
-            <div className="big-number">
-              {score.right}/{score.total}
-            </div>
-            <p className="muted">правильных ответов</p>
-          </>
-        )}
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            setRound((r) => r + 1);
-          }}
-        >
-          Ещё занятие
-        </button>
-      </div>
-    );
+  if (!current) return <Summary score={score} onAgain={onAgain} />;
   return (
     <>
       {session.practice && index === 0 && (
@@ -171,3 +165,26 @@ const SessionView = ({ topics, mode }: { topics: number[]; mode: Mode }) => {
     </>
   );
 };
+
+const Summary = ({
+  score,
+  onAgain,
+}: {
+  score: { right: number; total: number };
+  onAgain: () => void;
+}) => (
+  <div className="card done-card">
+    <h2>¡Muy bien!</h2>
+    {score.total > 0 && (
+      <>
+        <div className="big-number">
+          {score.right}/{score.total}
+        </div>
+        <p className="muted">правильных ответов</p>
+      </>
+    )}
+    <button type="button" className="btn" onClick={onAgain}>
+      Ещё занятие
+    </button>
+  </div>
+);

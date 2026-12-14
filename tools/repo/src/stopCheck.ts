@@ -2,10 +2,12 @@
  * Stop hook logic (docs/WORKFLOW.md § Hooks). When code changed since the last check it:
  * runs the unit tests, requires docs and tests to have changed too, checks size limits,
  * and stages new files (.gitignore decides what stays local). Blocks once, then only warns.
- * A build step joins BUILDS when an app with a build output exists.
+ * When app code changed and all is green, it keeps the local preview running and says where
+ * (user's rule, 2026-12-14: "ready" means tests, docs and a localhost to review).
  */
-import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 export const CODE = ['apps', 'packages', 'tools', '.claude/hooks'];
@@ -15,8 +17,22 @@ export const LIMITS: readonly [string, 'lines' | 'bytes', number][] = [
   ['CLAUDE.md', 'lines', 120],
   ['docs/REQUIREMENTS.md', 'bytes', 25_600],
 ];
-/** Build outputs rebuilt when their sources are newer: { out, src, workspace }. None yet. */
-export const BUILDS: readonly { out: string; src: string[]; workspace: string }[] = [];
+/** Build outputs rebuilt when their sources are newer: { out, src, workspace }. */
+export const BUILDS: readonly { out: string; src: string[]; workspace: string }[] = [
+  {
+    out: 'apps/web/dist/index.html',
+    src: ['apps/web/src', 'apps/web/index.html', 'apps/web/public', 'packages/domain/src'],
+    workspace: '@lvs/web',
+  },
+];
+/** The local preview (docs/WORKFLOW.md §9): app code it serves, and where. */
+export const APP_CODE = [
+  'apps/web/src',
+  'apps/api/src',
+  'apps/api/migrations',
+  'packages/domain/src',
+];
+export const PREVIEW_URL = 'http://localhost:8788';
 
 export interface Run {
   status: number | null;
@@ -29,6 +45,8 @@ export interface StopDeps {
   touch: () => void;
   measure: (rel: string, unit: 'lines' | 'bytes') => number;
   run: (cmd: string, args: string[], timeoutMs: number) => Run;
+  /** Starts a long-running command detached from the hook (output to a log file). */
+  start: (cmd: string, args: string[]) => void;
   env: Record<string, string | undefined>;
 }
 
@@ -71,6 +89,14 @@ const buildProblems = (d: StopDeps, builds = BUILDS): string[] =>
     return r.status === 0 ? [] : [`The automatic rebuild of ${b.out} failed:\n${tail(r)}`];
   });
 
+/** Starts the preview unless it already answers; returns the line for the user. */
+const ensurePreview = (d: StopDeps): string => {
+  const up = d.run('curl', ['-sf', '-o', '/dev/null', `${PREVIEW_URL}/api/topics`], 5_000);
+  if (up.status === 0) return `Local preview (up to date): ${PREVIEW_URL}`;
+  d.start('npm', ['run', 'preview']);
+  return `Local preview starting: ${PREVIEW_URL} (log: ${join(tmpdir(), 'lv_spanish-preview.log')})`;
+};
+
 /** Returns the hook's stdout ('' = all good). */
 export const stopCheck = (stdin: string, d: StopDeps, builds = BUILDS): string => {
   let input: { stop_hook_active?: boolean } = {};
@@ -93,7 +119,7 @@ export const stopCheck = (stdin: string, d: StopDeps, builds = BUILDS): string =
   problems.push(...buildProblems(d, builds));
   if (problems.length === 0) {
     d.touch();
-    return '';
+    return newestOf(d, APP_CODE) > since ? JSON.stringify({ systemMessage: ensurePreview(d) }) : '';
   }
   if (input.stop_hook_active) {
     d.touch();
@@ -142,6 +168,10 @@ export const realStopDeps = (root: string, stamp: string): StopDeps => ({
   run: (cmd, args, timeout) => {
     const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', timeout });
     return { status: r.status, out: `${r.stdout}${r.stderr}` };
+  },
+  start: (cmd, args) => {
+    const log = openSync(join(tmpdir(), 'lv_spanish-preview.log'), 'a');
+    spawn(cmd, args, { cwd: root, detached: true, stdio: ['ignore', log, log] }).unref();
   },
   env: process.env,
 });

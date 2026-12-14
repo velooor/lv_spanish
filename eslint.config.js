@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       '**/.wrangler/**',
+      'apps/web/android/**',
       '**/*.config.*',
       'eslint.config.js',
     ],

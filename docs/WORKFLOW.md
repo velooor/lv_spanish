@@ -126,7 +126,10 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 - **Cheapest first:**
   1. `check`: format, lint, typecheck and tests with coverage gates, then the build. Coverage is uploaded `if: always()` and kept for 14 days.
   2. `ai-review`: pull requests only, so each change is reviewed once.
-  3. Browser tests, an app build and a deploy join once the app exists; a new kind of check joins the pipeline, `ci.test.ts` and this list in the same change.
+  3. `e2e` (after `check`): builds the web app and runs the Playwright smoke test (`apps/web/e2e/`) against a real local Worker with a fresh D1 on port 8790.
+  4. `android` (after `check`): `vite build` + `cap sync`, then a **signed release APK** when the `ANDROID_KEYSTORE_*` secrets exist (Q5), otherwise a debug APK. The APK is kept as the `apk` artifact for 14 days (try a PR's build from there). Version `1.<run number>`.
+  5. **On every push to `main`** (a merge; user's rule, 2026-12-14): `deploy` (after `check` + `e2e`) applies D1 migrations and deploys the Worker with the web build, when the Cloudflare secrets exist (Q4); `release` (after `android` + `deploy`) publishes the signed APK as GitHub Release `v1.<run number>`, marked latest, which the app's Upgrade button opens (R12). Unsigned builds are not released.
+  6. A new kind of check joins the pipeline, `ci.test.ts` and this list in the same change.
 - **AI review job** (`tools/repo/src/aiReview.ts`). It runs only when the `ANTHROPIC_API_KEY` secret exists.
   - It works in an empty temp folder holding only `rules.md` (from `tools/repo/review-rules.md`), `review.diff` and `changed-files.txt` (both size-capped), with read-only tools, a time limit and a pinned model (`AI_REVIEW_MODEL` overrides it).
   - **Range:** the pull request base, else the push's before-SHA (all zeros means a new branch), else `HEAD~1`.
@@ -145,13 +148,14 @@ New code ships with tests in the same change. A bug fix comes with a test that f
   3. Requires tests to have changed when source did.
   4. Checks the size limits.
   5. Stages new files.
-  6. Rebuilds each build in `BUILDS` when it is stale (none yet).
+  6. Rebuilds each build in `BUILDS` when it is stale (the web app, `apps/web/dist`).
+  7. When app code changed and all of the above passed: makes sure the local preview answers on <http://localhost:8788> (starts `npm run preview` detached if not; log in the system temp folder) and prints the URL. "Ready" therefore means tests, docs and a localhost to review (user's rule, 2026-12-14).
 
   It blocks once, then only warns (`stop_hook_active`), and skips headless runs (`HEADLESS_AI_RUN`). Claude Code loads it only when the session starts in `~/dev/lv_spanish`; from another folder, run it by hand before finishing: `echo '{}' | CLAUDE_PROJECT_DIR=$PWD node .claude/hooks/stop-check.ts`.
 
 - **Hook rules:** plain Node with no dependencies, silent when nothing changed; logic lives in `tools/repo/src/*.ts` with unit tests (`hooks.test.ts`).
 - **A new automatic rule** is three things: the hook code, its `settings.json` entry and one line in the root `CLAUDE.md`. Test it by hand: `echo '{}' | node .claude/hooks/<hook>.ts`.
-- **Not carried over (yet):** lv_banking's `android-sync.ts` (keeps Android Studio and the local preview on the latest code). Add its twin if the app turns out to be an Android app.
+- **Not carried over (yet):** lv_banking's `android-sync.ts` (keeps Android Studio on the latest code). The Android SDK is not installed here (OPEN_QUESTIONS); add its twin when it is.
 
 ## 12. Hard-won lessons
 

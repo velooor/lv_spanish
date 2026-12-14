@@ -18,14 +18,16 @@ describe('CI pipeline', () => {
   });
 
   it('can run any job by hand', () => {
-    expect(on).toContain('options: [all, check, ai-review]');
+    expect(on).toContain('options: [all, check, e2e, android, ai-review]');
     expect(job('check')).toContain('["all","check"]');
+    expect(job('e2e')).toContain('["all","e2e"]');
+    expect(job('android')).toContain('["all","android"]');
     expect(job('ai-review')).toContain('"all","ai-review"');
   });
 
   it('cancels older checks per job, never on main', () => {
     expect(CI.slice(0, CI.indexOf('\njobs:'))).not.toContain('concurrency:');
-    for (const name of ['check', 'ai-review']) {
+    for (const name of ['check', 'e2e', 'android', 'ai-review']) {
       expect(job(name)).toContain(`group: ci-${name}-\${{ github.ref }}`);
       expect(job(name)).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
     }
@@ -44,5 +46,25 @@ describe('CI pipeline', () => {
     expect(review).toContain('node tools/repo/src/aiReview.ts');
     expect(review).toContain('path: ai-review.md');
     expect(review).not.toContain('continue-on-error');
+  });
+
+  it('runs the browser smoke test and builds an APK after the checks', () => {
+    expect(job('e2e')).toContain('needs: check');
+    expect(job('e2e')).toContain('npm run e2e -w @lvs/web');
+    expect(job('android')).toContain('needs: check');
+    expect(job('android')).toContain('assembleRelease');
+    expect(job('android')).toContain('path: lv-espanol.apk');
+  });
+
+  it('deploys and releases on every merge to main only (user rule, 2026-12-14)', () => {
+    const onMain = "if: github.event_name == 'push' && github.ref == 'refs/heads/main'";
+    expect(job('deploy')).toContain(onMain);
+    expect(job('deploy')).toContain('needs: [check, e2e]');
+    expect(job('deploy')).toContain('npm run deploy -w @lvs/api');
+    expect(job('deploy')).toContain('cancel-in-progress: false');
+    expect(job('release')).toContain(onMain);
+    expect(job('release')).toContain('needs: [android, deploy]');
+    expect(job('release')).toContain('gh release create');
+    expect(job('release')).toContain('contents: write');
   });
 });

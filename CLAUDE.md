@@ -36,7 +36,7 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian): an admin page loa
   - requires docs and tests to have changed too;
   - checks size limits (this file ≤ 120 lines);
   - stages new files (`.gitignore` decides what stays local);
-  - rebuilds registered build outputs (none yet).
+  - rebuilds the web build and keeps the local preview on <http://localhost:8788> running (prints the URL).
 - Git: lefthook pre-commit (format, lint) and pre-push (refuses pushes to `main`, then typecheck and tests).
 - `tools/repo/src/claudeTree.test.ts` (the CLAUDE tree) and `ci.test.ts` (pipeline shape). ESLint with zero warnings, strict TypeScript, coverage gates.
 

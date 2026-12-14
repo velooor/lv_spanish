@@ -40,12 +40,12 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 5 — Android (Capacitor)
 
-- [ ] Capacitor project, launcher icons from the flag, API base = production [R0, R10]
+- [x] Capacitor project, launcher icons from the flag, API base = production, signing and version from CI [R0, R10] — 2026-12-14 (Capacitor 8: 9 needs Node 24); APK build verified only in CI (no local Android SDK)
 
 ## Phase 6 — CI/CD and local review
 
-- [ ] CI: `check` → `e2e` → `android` (APK artifact on PRs) → on `main`: `deploy` + `release` [R13]
-- [ ] Stop hook: rebuild and (re)start the local preview at http://localhost:8788 when work is ready
+- [x] CI: `check` → `e2e` → `android` (APK artifact on PRs) → on `main`: `deploy` + `release` [R13] — 2026-12-14; deploy and release wait for the secrets (Q4, Q5)
+- [x] Stop hook: rebuild and (re)start the local preview at http://localhost:8788 when work is ready — 2026-12-14
 - [ ] End-of-phase review of R0–R13 against the app
 
 ## Backlog

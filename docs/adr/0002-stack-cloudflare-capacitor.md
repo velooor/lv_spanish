@@ -9,7 +9,7 @@ R0: a simple web page and an Android app over one backend and one database on Cl
 ## Decision
 
 - **One Worker** (`apps/api`, Hono) serves both the API (`/api/*`) and the web build (Workers static assets), so web and API share an origin and deploy together. **D1** is the database.
-- **One React + Vite app** (`apps/web`) is the UI for both shells; **Capacitor** packages it as the Android app. Features can't drift between web and Android because there is one codebase.
+- **One React + Vite app** (`apps/web`) is the UI for both shells; **Capacitor 8** packages it as the Android app (Capacitor 9 needs Node 24). Features can't drift between web and Android because there is one codebase.
 - **A pure `packages/domain`** holds the learning rules (schemas, spaced repetition, sessions), shared by Worker and UI.
 - **zod 4** schemas validate imports and requests and export JSON Schema (`z.toJSONSchema`) for the prompts (R3).
 - **API tests run on Node with `node:sqlite`** behind the same `Db` interface as D1, not in `@cloudflare/vitest-pool-workers` (it requires Vitest 4; the repo uses Vitest 5).
