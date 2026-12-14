@@ -36,7 +36,7 @@ export const App = () => {
         <header className="topbar">
           <a className="brand" href="#/train">
             <img src="/flag.svg" alt="" width={22} height={22} />
-            <span>lv español</span>
+            <span>Español en marcha</span>
           </a>
           <nav className="tabs" aria-label="Разделы">
             {SCREENS.map((s) => (

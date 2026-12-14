@@ -213,4 +213,4 @@ jobs:
         run: |
           gh release create "v1.${{ github.run_number }}" lv-espanol.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "lv español 1.${{ github.run_number }}" --notes "Built from ${GITHUB_SHA::7}." --latest
+            --title "Español en marcha 1.${{ github.run_number }}" --notes "Built from ${GITHUB_SHA::7}." --latest
