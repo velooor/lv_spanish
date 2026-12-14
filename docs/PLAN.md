@@ -76,6 +76,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Icon: bigger stars (user: "stars should be bigger"), favicon and Android launcher icons regenerated [R10] — 2026-12-14; checked at 16 and 32 px on light and dark
 - [x] No duplicates in the database: imports and hand-added words ignore letter case and extra spaces when comparing (user) [R2, R4] — 2026-12-14; production had no words yet, so nothing to clean
 - [x] The words prompt requires the article on every noun; untouched stored prompts upgrade to the new default [R3] — 2026-12-14
+- [x] Every prompt ends with an example of the expected JSON, valid against its schema (`PROMPT_EXAMPLES`) [R3] — 2026-12-14
 - [x] Settings says whether a newer APK exists (GitHub's latest release vs the installed version) [R12] — 2026-12-14
 - [x] Pronunciation: 🔊 and S say the Spanish aloud; native text-to-speech in the app, the browser's speech on the web [R16] — 2026-12-14
 
