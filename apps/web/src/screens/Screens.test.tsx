@@ -26,6 +26,9 @@ describe('Stats (R8)', () => {
     expect(screen.getByText('76%')).toBeInTheDocument();
     expect(screen.getByText('трудные 1')).toBeInTheDocument();
     expect(screen.getByText('выучено из 4')).toBeInTheDocument();
+    // Words in progress, and how one becomes known (user: "0 known although I clicked a lot").
+    expect(screen.getByText(/в процессе\. Выученным слово становится/)).toBeInTheDocument();
+    expect(screen.getByText(/примерно за\s+неделю/)).toBeInTheDocument();
   });
 
   it('handles no data and errors', async () => {

@@ -16,7 +16,10 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
     if (!next.delete(id)) next.add(id);
     setIds(next);
   };
-  // Keyboard (R15): the sheet takes focus when it opens, and Esc closes it.
+  const done = () => {
+    onDone(topics.filter((t) => ids.has(t.id)).map((t) => t.id));
+  };
+  // Keyboard (R15): the sheet takes focus when it opens.
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
     sheet.current?.focus();
@@ -28,7 +31,17 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
         tabIndex={-1}
         className="sheet"
         onKeyDown={(e) => {
+          // Keyboard (R15): digits toggle topics, A all or none, Enter done, Esc close.
+          const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+          const t = d ? topics[Number(d[1]) - 1] : undefined;
           if (e.key === 'Escape') onClose();
+          else if (t) toggle(t.id);
+          else if (e.code === 'KeyA')
+            setIds(ids.size === topics.length ? new Set() : new Set(topics.map((x) => x.id)));
+          else if (e.key === 'Enter' && ids.size > 0) {
+            e.preventDefault();
+            done();
+          }
         }}
         role="dialog"
         aria-modal="true"
@@ -47,6 +60,9 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
             }}
           >
             Все темы
+            <kbd className="key" aria-hidden="true">
+              A
+            </kbd>
           </button>
           <button
             type="button"
@@ -59,9 +75,14 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
           </button>
         </div>
         <ul className="list">
-          {topics.map((t) => (
+          {topics.map((t, i) => (
             <li key={t.id}>
               <label className="check grow">
+                {i < 9 && (
+                  <kbd className="key" aria-hidden="true">
+                    {i + 1}
+                  </kbd>
+                )}
                 <input
                   type="checkbox"
                   checked={ids.has(t.id)}
@@ -75,15 +96,11 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          className="btn wide"
-          disabled={ids.size === 0}
-          onClick={() => {
-            onDone(topics.filter((t) => ids.has(t.id)).map((t) => t.id));
-          }}
-        >
+        <button type="button" className="btn wide" disabled={ids.size === 0} onClick={done}>
           Готово
+          <kbd className="key" aria-hidden="true">
+            Enter
+          </kbd>
         </button>
       </div>
     </div>

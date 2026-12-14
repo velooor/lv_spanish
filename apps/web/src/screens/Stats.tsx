@@ -23,7 +23,14 @@ const TopicBar = ({ c }: { c: Counts }) => (
   </>
 );
 
-const Hero = ({ known, total, due }: { known: number; total: number; due: number }) => {
+interface HeroProps {
+  known: number;
+  learning: number;
+  total: number;
+  due: number;
+}
+
+const Hero = ({ known, learning, total, due }: HeroProps) => {
   const shown = useCountUp(known);
   return (
     <section className="hero" aria-label="Выучено">
@@ -32,6 +39,13 @@ const Hero = ({ known, total, due }: { known: number; total: number; due: number
       </div>
       <span className="sr-only">{known}</span>
       <div className="hero-label">выучено из {total}</div>
+      {learning > 0 && (
+        <div className="hero-learning">
+          <b>{learning}</b> в процессе. Выученным слово становится после верных ответов в четыре
+          разных дня: сегодня, потом через 1 день, ещё через 2 и ещё через 4 — примерно за неделю, в
+          обе стороны. Повторы в тот же день его не ускоряют.
+        </div>
+      )}
       {due > 0 && <div className="hero-due">{due} к повторению сегодня</div>}
     </section>
   );
@@ -46,7 +60,12 @@ export const Stats = () => {
   return (
     <>
       <h1>Прогресс</h1>
-      <Hero known={data.total.known} total={data.total.total} due={data.total.due} />
+      <Hero
+        known={data.total.known}
+        learning={data.total.learning}
+        total={data.total.total}
+        due={data.total.due}
+      />
       <dl className="facts">
         <div>
           <dt>ответов сегодня</dt>

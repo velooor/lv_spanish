@@ -45,7 +45,7 @@ Both fonts are self-hosted through `@fontsource-variable`, so the APK works offl
 - **Train**: topic chip (opens the topic picker sheet), mode pills (the chosen one has a gualda underline), the **session runway**, then one exercise card, max width 560 px. Empty or caught-up state: a short message.
 - **Session runway** (`screens/Runway.tsx`): one thin tick per exercise, spread across the width with a `n/total` count on the right. Right is green, wrong rose, a learn card seen gold, and each glows. The current exercise is a tall glowing white line, upcoming ones are dim. The ticks rise once when the session loads (22 ms stagger).
 - **Summary**: "¡Muy bien!", the right-answer count huge in green with a glow, and "/total" small and muted.
-- **Progress**: the hero is the number of words known, huge (`clamp(5rem, 28vw, 7.5rem)`), green with a glow, counting up once (`useCountUp`). Under it: "выучено из N", and "N к повторению сегодня" in gualda. Then two facts (answers today, accuracy) as big numbers with labels. Then the topics as a hairline list, each with a thin bar (known green with a glow, learning amber) and a legend that colours known and learning to match.
+- **Progress**: the hero is the number of words known, huge (`clamp(5rem, 28vw, 7.5rem)`), green with a glow, counting up once (`useCountUp`). Under it: "выучено из N", and "N к повторению сегодня" in gualda. Then, when words are in progress, a line that says how many and how a word becomes known: right answers on four different days, today and then after 1, 2 and 4 more days, so about a week, in both directions; repeats on the same day don't speed it up. Added after the user saw "0 выучено" after a lot of practice (2026-12-14). Then two facts (answers today, accuracy) as big numbers with labels. Then the topics as a hairline list, each with a thin bar (known green with a glow, learning amber) and a legend that colours known and learning to match.
 - **Admin**: sections separated by hairlines. Topics (list with ↑ ↓, rename, delete), Import (topic select, kind tabs, textarea, Validate → preview → Save), Prompts (kind tabs, editable textarea, Save, Copy prompt, Copy schema, Copy prompt + schema), Add word, Words (topic select incl. "Без темы", rows with Изменить / Удалить; edit opens the same fields as Add word).
 - **Settings**: app version; Android only: an Upgrade button that downloads the newest APK, with a one-line hint on installing it (R12).
 
@@ -66,11 +66,20 @@ Both fonts are self-hosted through `@fontsource-variable`, so the APK works offl
 
 ## Keyboard (R15)
 
-- **Train:** 1–4 pick an answer, and Enter goes on after a wrong one. On a learn card, Space flips and Enter means "Запомнил". In Match, 1–5 pick on the left, then 1–5 pick the pair on the right; the badges sit on the column that takes the next key, and Esc drops a pick.
-- **Screens:** ← and → move between screens in the nav's order.
-- **Topic picker:** the sheet takes focus when it opens, Esc closes it, and while it is open nothing behind it reacts to keys.
-- **Code:** `keys.ts` (`useKeys`, `digitOf`, `isGo`). Keys go by physical position (`code`), so they work in the Russian layout too. Nothing fires while typing in a field or with Ctrl, Alt or Cmd. Enter and Space act only when no control has focus, so a focused button keeps its own Enter.
-- **Badges:** `kbd.key` badges on options, tiles and "Запомнил", and the "(пробел)" hint, show only with a fine pointer that can hover (`@media (hover: hover) and (pointer: fine)`), never on phones.
+Learning runs on the keyboard alone, without choosing anything by mouse (user, 2026-12-14: "keys only, no choices"; typed answers are not part of it).
+
+- **Answers:** 1–4 pick an answer. Enter goes on at once after any answer; a right one also moves on by itself after 0.8 s.
+- **Learn cards:** Space flips, Enter means "Запомнил".
+- **Match:** 1–5 pick on the left, then 1–5 pick its pair on the right. The badges sit on the column that takes the next key, Esc drops a pick, and Enter goes on when the round is done.
+- **Summary:** Enter starts another session.
+- **Modes and topics:** [ and ] switch the mode. T opens the topic picker, where digits toggle topics, A selects all or none, Enter confirms and Esc closes. The sheet takes focus when it opens, and nothing behind it reacts to keys.
+- **Screens:** ← and → move between screens, in the nav's order.
+- **Hints:** `kbd.key` badges sit on the answers, tiles, buttons, the topic chip (T) and the picker. A legend under the exercise (`.keys-legend`) lists every key.
+  - Hints show **everywhere on the web** and are hidden only in the Android app (`html[data-native]`, set in `main.tsx`).
+- **Code:** `keys.ts` (`useKeys`, `digitOf`, `isGo`).
+  - Keys go by physical position (`code`), so they work in the Russian layout too.
+  - Nothing fires while typing in a field or with Ctrl, Alt or Cmd.
+  - Enter and Space act only when no control has focus, so a focused button keeps its own Enter.
 - **Tab:** every control is reachable with Tab and shows the gualda focus ring.
 
 ## Motion

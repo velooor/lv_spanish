@@ -1,7 +1,7 @@
 /** Match: tap a word, then its translation (R6). The first try of each pair is the answer. */
 import type { Answer, MatchExercise } from '@lvs/domain';
 import { useEffect, useMemo, useState } from 'react';
-import { digitOf, useKeys } from '../keys.ts';
+import { digitOf, isGo, useKeys } from '../keys.ts';
 import { AUTO_NEXT_MS } from './Options.tsx';
 
 interface Props {
@@ -54,6 +54,11 @@ export const MatchRound = ({ round, onAnswers, onNext }: Props) => {
   };
   // Keyboard (R15): 1–5 pick on the left, then 1–5 its pair on the right; Esc drops the pick.
   useKeys((e) => {
+    if (finished && isGo(e, 'Enter')) {
+      e.preventDefault();
+      onNext();
+      return;
+    }
     if (e.key === 'Escape' && left !== null) {
       setLeft(null);
       return;

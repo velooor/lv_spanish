@@ -29,14 +29,14 @@ export const Options = ({ options, answer, onResult, onNext, after, lang }: Prop
     setPicked(o);
     onResult(o === answer);
   };
-  // Keyboard (R15): 1–4 pick, Enter goes on after a wrong answer.
+  // Keyboard (R15): 1–4 pick; Enter goes on at once after any answer (no waiting after a right one).
   useKeys((e) => {
     const d = digitOf(e);
     const o = d === null ? undefined : options[d - 1];
     if (o !== undefined && picked === null) {
       e.preventDefault();
       pick(o);
-    } else if (picked !== null && !right && isGo(e, 'Enter')) {
+    } else if (picked !== null && isGo(e, 'Enter')) {
       e.preventDefault();
       onNext();
     }

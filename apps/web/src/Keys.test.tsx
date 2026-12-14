@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import { ExerciseView } from './exercises/ExerciseView.tsx';
 import { TopicPicker } from './screens/TopicPicker.tsx';
-import { renderWith } from './testing/fakes.tsx';
+import { Train } from './screens/Train.tsx';
+import { fakeApi, renderWith } from './testing/fakes.tsx';
 
 /** Keyboard-only use (R15): keys go by position (`code`), like a real keyboard sends them. */
 const press = (code: string, key = code, target: Node | Window = document.body) =>
@@ -42,6 +43,13 @@ describe('keyboard (R15)', () => {
     ]);
     press('Digit1', '1');
     expect(onAnswers).toHaveBeenCalledTimes(1);
+    press('Enter');
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on at once with Enter after a right answer too', () => {
+    const { onNext } = setup(choice);
+    press('Digit1', '1');
     press('Enter');
     expect(onNext).toHaveBeenCalledTimes(1);
   });
@@ -122,5 +130,55 @@ describe('keyboard (R15)', () => {
     expect(window.location.hash).toBe('');
     press('Escape', 'Escape', sheet);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('runs a whole session from the keyboard: modes with [ ], topics with T, digits and Enter', async () => {
+    const api = fakeApi({
+      topics: vi.fn(() =>
+        Promise.resolve([
+          { id: 1, title: 'Saludos', position: 1, words: 1, grammar: 0, verbs: 0 },
+          { id: 2, title: 'Familia', position: 2, words: 1, grammar: 0, verbs: 0 },
+        ]),
+      ),
+    });
+    renderWith(<Train />, api);
+    expect(await screen.findByRole('button', { name: 'Микс' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    press('BracketRight', ']');
+    expect(screen.getByRole('button', { name: 'Карточки' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    press('BracketLeft', '[');
+    press('BracketLeft', '[');
+    expect(screen.getByRole('button', { name: 'Микс' })).toHaveAttribute('aria-pressed', 'true');
+    press('KeyT', 't');
+    const sheet = screen.getByRole('dialog', { name: 'Темы' });
+    press('Digit2', '2', sheet);
+    press('Enter', 'Enter', sheet);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Saludos, Familia|Все темы/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Клавиши')).toHaveTextContent('1–4ответ');
+  });
+
+  it('toggles all topics with A in the picker', () => {
+    const onDone = vi.fn();
+    render(
+      <TopicPicker
+        topics={[
+          { id: 1, title: 'A', position: 1, words: 0, grammar: 0, verbs: 0 },
+          { id: 2, title: 'B', position: 2, words: 0, grammar: 0, verbs: 0 },
+        ]}
+        selected={[1]}
+        onDone={onDone}
+        onClose={vi.fn()}
+      />,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Темы' });
+    press('KeyA', 'a', sheet);
+    press('Enter', 'Enter', sheet);
+    expect(onDone).toHaveBeenCalledWith([1, 2]);
   });
 });

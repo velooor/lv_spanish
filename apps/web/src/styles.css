@@ -734,6 +734,17 @@ a {
   font-size: 1.05rem;
   font-weight: 500;
 }
+.hero-learning {
+  margin-top: 0.6rem;
+  max-width: 34rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.hero-learning b {
+  color: var(--warn);
+  font: 700 1.05rem var(--font-display);
+}
 .hero-due {
   margin-top: 0.15rem;
   color: var(--gualda);
@@ -877,33 +888,51 @@ a {
 }
 
 /* ---- keyboard (R15) ---- */
-/* Key badges and hints only where there is a real keyboard and pointer (not on phones). */
-.key,
-.keys-hint {
-  display: none;
+/* Key badges and hints show on the web, always (user: learn with the keyboard only); not in the app. */
+.key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  margin-right: 0.75rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--muted);
+  font: 600 0.75rem var(--font-body);
+  vertical-align: 0.1em;
 }
-@media (hover: hover) and (pointer: fine) {
-  .key {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.5rem;
-    height: 1.5rem;
-    margin-right: 0.75rem;
-    padding: 0 0.35rem;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    color: var(--muted);
-    font: 600 0.75rem var(--font-body);
-    vertical-align: 0.1em;
-  }
-  .btn .key {
-    margin: 0 0 0 0.6rem;
-    border-color: rgb(29 11 6 / 0.35);
-    color: rgb(29 11 6 / 0.7);
-  }
-  .keys-hint {
-    display: inline;
-  }
+.btn .key {
+  margin: 0 0 0 0.6rem;
+  border-color: rgb(29 11 6 / 0.35);
+  color: rgb(29 11 6 / 0.7);
+}
+.btn.ghost .key,
+.pill .key {
+  margin: 0 0 0 0.45rem;
+  border-color: var(--border-strong);
+  color: var(--muted);
+}
+.keys-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 1rem;
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.keys-legend kbd {
+  margin-right: 0.3rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: 600 0.75rem var(--font-body);
+}
+[data-native] .key,
+[data-native] .keys-hint,
+[data-native] .keys-legend {
+  display: none;
 }
 .option.ok .key,
 .option.bad .key {

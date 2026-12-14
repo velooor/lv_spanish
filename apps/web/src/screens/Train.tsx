@@ -1,6 +1,7 @@
 /** Training (R5, R6): topic chip, mode pills, one exercise at a time, then a summary. */
 import { type Answer, type Mode, MODES, type Session } from '@lvs/domain';
 import { useCallback, useState } from 'react';
+import { isGo, useKeys } from '../keys.ts';
 import { type Topic, useApi } from '../api.ts';
 import { ExerciseView } from '../exercises/ExerciseView.tsx';
 import { usePlatform } from '../platform.ts';
@@ -24,6 +25,20 @@ export const Train = () => {
   const [selected, setSelected] = useState<number[] | null>(() => readTopics(platform));
   const [mode, setMode] = useState<Mode>(() => readMode(platform));
   const [picking, setPicking] = useState(false);
+  const pickMode = (m: Mode) => {
+    setMode(m);
+    saveMode(platform, m);
+  };
+  // Keyboard (R15): [ and ] switch the mode, T opens the topics.
+  useKeys((e) => {
+    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+      const next = MODES[MODES.indexOf(mode) + (e.code === 'BracketRight' ? 1 : -1)];
+      if (next) pickMode(next);
+    } else if (e.code === 'KeyT' && topics && topics.length > 0) {
+      e.preventDefault();
+      setPicking(true);
+    }
+  });
 
   if (error) return <p className="error">Не удалось загрузить темы: {error}</p>;
   if (!topics) return <p className="muted">Загрузка…</p>;
@@ -50,6 +65,9 @@ export const Train = () => {
           }}
         >
           {ids.length === topics.length && topics.length > 1 ? 'Все темы' : names.join(', ')} ▾
+          <kbd className="key" aria-hidden="true">
+            T
+          </kbd>
         </button>
       </div>
       <div className="pills" role="group" aria-label="Режим">
@@ -60,8 +78,7 @@ export const Train = () => {
             className="pill"
             aria-pressed={mode === m}
             onClick={() => {
-              setMode(m);
-              saveMode(platform, m);
+              pickMode(m);
             }}
           >
             {MODE_LABELS[m]}
@@ -69,6 +86,7 @@ export const Train = () => {
         ))}
       </div>
       <SessionView key={`${ids.join(',')}:${mode}`} topics={ids} mode={mode} />
+      <KeysLegend />
       {picking && (
         <TopicPicker
           topics={topics}
@@ -171,26 +189,62 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
   );
 };
 
+/** The keys of a session, under the exercise (web only: hidden in the Android app). */
+const KeysLegend = () => (
+  <p className="keys-legend" aria-label="Клавиши">
+    <span>
+      <kbd>1–4</kbd>ответ
+    </span>
+    <span>
+      <kbd>Enter</kbd>дальше
+    </span>
+    <span>
+      <kbd>Пробел</kbd>перевернуть
+    </span>
+    <span>
+      <kbd>[ ]</kbd>режим
+    </span>
+    <span>
+      <kbd>T</kbd>темы
+    </span>
+    <span>
+      <kbd>← →</kbd>разделы
+    </span>
+  </p>
+);
+
 const Summary = ({
   score,
   onAgain,
 }: {
   score: { right: number; total: number };
   onAgain: () => void;
-}) => (
-  <div className="card done-card">
-    <h2>¡Muy bien!</h2>
-    {score.total > 0 && (
-      <>
-        <div className="big-number">
-          {score.right}
-          <span className="of">/{score.total}</span>
-        </div>
-        <p className="muted">правильных ответов</p>
-      </>
-    )}
-    <button type="button" className="btn" onClick={onAgain}>
-      Ещё занятие
-    </button>
-  </div>
-);
+}) => {
+  // Keyboard (R15): Enter starts another session.
+  useKeys((e) => {
+    if (isGo(e, 'Enter')) {
+      e.preventDefault();
+      onAgain();
+    }
+  });
+  return (
+    <div className="card done-card">
+      <h2>¡Muy bien!</h2>
+      {score.total > 0 && (
+        <>
+          <div className="big-number">
+            {score.right}
+            <span className="of">/{score.total}</span>
+          </div>
+          <p className="muted">правильных ответов</p>
+        </>
+      )}
+      <button type="button" className="btn" onClick={onAgain}>
+        Ещё занятие
+        <kbd className="key" aria-hidden="true">
+          Enter
+        </kbd>
+      </button>
+    </div>
+  );
+};

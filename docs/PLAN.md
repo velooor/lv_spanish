@@ -66,6 +66,8 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 - [x] Redesign on lv_banking's main points (user: "the visual design is boring"): near-black glass, glow as meaning, Bricolage + Onest, the session runway, a glowing Progress hero with count-up, the floating nav with a gliding highlight [R9] — 2026-12-14; screenshots on phone and desktop
 - [x] Background: the Spanish flag and part of a big EU star ring under a dark filter, web and Android [R9] — 2026-12-14; the flag is the user's waving-flag photo
+- [x] Learning on the keyboard alone (user: "keys only, no choices"): Enter always goes on, Enter on the summary, [ ] modes, T topics with digits/A/Enter, a key legend, hints always on the web [R15] — 2026-12-14
+- [x] Progress explains "0 known": the words in progress and the four-days rule [R8] — 2026-12-14
 - [x] Keyboard-only web app: number keys, Enter, Space, ← →, Esc, key badges on desktop [R15] — 2026-12-14
 - [x] Icon: the Spanish flag in the ring of EU stars with Ñ; favicon and Android launcher icons regenerated [R10] — 2026-12-14; then no blue background and filling the whole square (user)
 
