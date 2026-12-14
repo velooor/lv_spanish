@@ -60,6 +60,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Review of the user's first message against REQUIREMENTS and the app — 2026-12-14: every point is covered (admin topics, three JSON kinds, prompts and schemas in the DB with copy buttons, manual word, learn / test both ways / mixed / match from the bank, spaced repetition, dark theme with motion, flag icon, no login, CI/CD with APK release, docs and hooks). One gap: the Upgrade button opened the release page, not the APK
 - [x] Upgrade downloads the newest APK directly; in the Android app links open through the system browser [R12] — 2026-12-14
 - [x] Production checked after the first successful deploy — 2026-12-14: https://lv-spanish.lv-api.workers.dev serves the app (title Español en marcha), `/api/topics`, `/api/prompts` (3 seeded), `/api/schemas`, `/api/stats` answer; release `v1.16` has the signed `lv-espanol.apk` (3.4 MB) and the latest-download link resolves to it
+- [x] Deploys show under the repository's Deployments (environment `production`, live URL) — 2026-12-14
 - [ ] **User**: install the APK on the phone and try Upgrade (needs the APK from this PR's merge)
 
 ## Backlog

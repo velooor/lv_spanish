@@ -62,6 +62,8 @@ describe('CI pipeline', () => {
     const onMain = "if: github.event_name == 'push' && github.ref == 'refs/heads/main'";
     expect(job('deploy')).toContain(onMain);
     expect(job('deploy')).toContain('needs: [check, e2e]');
+    // Shown under the repository's Deployments with the live URL (user, 2026-12-14).
+    expect(job('deploy')).toContain('environment:\n      name: production');
     expect(job('deploy')).toContain('npm run deploy -w @lvs/api');
     expect(job('deploy')).toContain('cancel-in-progress: false');
     expect(job('release')).toContain(onMain);
