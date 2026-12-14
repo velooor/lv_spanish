@@ -70,6 +70,11 @@ describe('useCountUp', () => {
 });
 
 describe('background (DESIGN.md, user 2026-12-14)', () => {
+  it('shows the title big (user, 2026-12-14)', () => {
+    const brand = (/\.brand \{[^}]*\}/.exec(css)?.[0] ?? '').replace(/\s+/g, ' ');
+    expect(brand).toContain('font: 800 clamp(1.6rem, 6.5vw, 2.2rem) var(--font-display)');
+  });
+
   it('layers a dark filter over the EU star ring and the Spanish flag', () => {
     // Whitespace collapsed: Prettier may wrap the layers anywhere.
     const layer = (/body::before \{[^}]*\}/.exec(css)?.[0] ?? '').replace(/\s+/g, ' ');

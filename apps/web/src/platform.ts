@@ -1,4 +1,5 @@
 /** Device facts and side effects, injectable for tests. */
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { Capacitor } from '@capacitor/core';
 import { createContext, useContext } from 'react';
 
@@ -14,7 +15,31 @@ export interface Platform {
   copy: (text: string) => Promise<void>;
   open: (url: string) => void;
   store: { get: (k: string) => string | null; set: (k: string, v: string) => void };
+  /** Says Spanish text aloud (pronunciation); absent where the device has no speech. */
+  speak?: (text: string) => void;
 }
+
+/**
+ * Speech in Spanish: the native text-to-speech in the Android app (its WebView has no speech of
+ * its own), the browser's speechSynthesis on the web. Slightly slow, for a learner.
+ */
+export const speaker = (native: boolean): ((text: string) => void) | undefined => {
+  if (native)
+    return (text) => {
+      TextToSpeech.speak({ text, lang: 'es-ES', rate: 0.9 }).catch(() => undefined);
+    };
+  if (typeof window.speechSynthesis === 'undefined') return undefined;
+  return (text) => {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES';
+    u.rate = 0.9;
+    const voice = synth.getVoices().find((v) => v.lang.startsWith('es'));
+    if (voice) u.voice = voice;
+    synth.speak(u);
+  };
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const localDay = (d: Date): string =>
@@ -22,24 +47,29 @@ export const localDay = (d: Date): string =>
 
 const copyText = (text: string): Promise<void> => navigator.clipboard.writeText(text);
 
-export const browserPlatform = (): Platform => ({
-  today: () => localDay(new Date()),
-  native: Capacitor.isNativePlatform(),
-  version: import.meta.env.VITE_APP_VERSION ?? 'dev',
-  copy: copyText,
-  // In the Android app a plain navigation is what Capacitor hands to the system browser (which
-  // downloads an APK); window.open in its WebView is not reliable. On the web: a new tab.
-  open: (url) => {
-    if (Capacitor.isNativePlatform()) window.location.assign(url);
-    else window.open(url, '_blank');
-  },
-  store: {
-    get: (k) => localStorage.getItem(k),
-    set: (k, v) => {
-      localStorage.setItem(k, v);
+export const browserPlatform = (): Platform => {
+  const native = Capacitor.isNativePlatform();
+  const speak = speaker(native);
+  return {
+    ...(speak ? { speak } : {}),
+    today: () => localDay(new Date()),
+    native,
+    version: import.meta.env.VITE_APP_VERSION ?? 'dev',
+    copy: copyText,
+    // In the Android app a plain navigation is what Capacitor hands to the system browser (which
+    // downloads an APK); window.open in its WebView is not reliable. On the web: a new tab.
+    open: (url) => {
+      if (Capacitor.isNativePlatform()) window.location.assign(url);
+      else window.open(url, '_blank');
     },
-  },
-});
+    store: {
+      get: (k) => localStorage.getItem(k),
+      set: (k, v) => {
+        localStorage.setItem(k, v);
+      },
+    },
+  };
+};
 
 export const PlatformContext = createContext<Platform | null>(null);
 

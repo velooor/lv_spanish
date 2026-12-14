@@ -3,6 +3,7 @@ import type { Answer, Exercise } from '@lvs/domain';
 import { Options } from './Options.tsx';
 import { LearnCard } from './LearnCard.tsx';
 import { MatchRound } from './MatchRound.tsx';
+import { Speak } from './Speak.tsx';
 
 interface Props {
   exercise: Exercise;
@@ -26,11 +27,14 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
           <div className="kicker">
             {e.direction === 'es-ru' ? 'Как перевести?' : '¿Cómo se dice?'}
           </div>
-          <div
-            className={`word ${e.direction === 'ru-es' ? 'ru' : ''}`}
-            lang={e.direction === 'es-ru' ? 'es' : 'ru'}
-          >
-            {e.prompt}
+          <div className="word-row">
+            <div
+              className={`word ${e.direction === 'ru-es' ? 'ru' : ''}`}
+              lang={e.direction === 'es-ru' ? 'es' : 'ru'}
+            >
+              {e.prompt}
+            </div>
+            {e.direction === 'es-ru' && <Speak text={e.prompt} />}
           </div>
           <Options
             options={e.options}
@@ -38,7 +42,12 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
             onResult={one}
             onNext={onNext}
             lang={e.direction === 'es-ru' ? 'ru' : 'es'}
-            after={e.note && <p className="note">{e.note}</p>}
+            after={
+              <>
+                {e.direction === 'ru-es' && <Speak text={e.answer} />}
+                {e.note && <p className="note">{e.note}</p>}
+              </>
+            }
           />
         </section>
       );
@@ -59,6 +68,7 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
             lang="es"
             after={
               <>
+                <Speak text={`${e.before}${e.answer}${e.after}`} />
                 {e.hint && <p className="note">{e.hint}</p>}
                 {e.explanation && <p>{e.explanation}</p>}
               </>
@@ -75,7 +85,14 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
           <div className="word" lang="es">
             {e.person} <span className="muted">({e.infinitive})</span>
           </div>
-          <Options options={e.options} answer={e.answer} onResult={one} onNext={onNext} lang="es" />
+          <Options
+            options={e.options}
+            answer={e.answer}
+            onResult={one}
+            onNext={onNext}
+            lang="es"
+            after={<Speak text={`${e.person} ${e.answer}`} />}
+          />
         </section>
       );
   }

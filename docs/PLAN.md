@@ -71,6 +71,10 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Keyboard-only web app: number keys, Enter, Space, ← →, Esc, key badges on desktop [R15] — 2026-12-14
 - [x] Icon: the Spanish flag in the ring of EU stars with Ñ; favicon and Android launcher icons regenerated [R10] — 2026-12-14; then no blue background and filling the whole square (user)
 
+## Phase 8 — Backlog, first round (branch `feat/backlog-1`, user: "go on backlog", 2026-12-14)
+
+- [x] Pronunciation: 🔊 and S say the Spanish aloud; native text-to-speech in the app, the browser's speech on the web [R16] — 2026-12-14
+
 ## Backlog
 
 - Offline mode (cache words, queue answers) [R0 says online only for now]
@@ -78,6 +82,5 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - Full verb conjugation tables (fill all six forms)
 - Stats charts over time
 - Undo an import
-- Pronunciation (speech synthesis `es-ES`)
 - Swipe between screens and pull to refresh, as in lv_banking (not part of the 2026-12-14 redesign)
 - Settings: say whether a newer APK exists (compare with GitHub's latest release) before offering Upgrade

@@ -202,6 +202,9 @@ const KeysLegend = () => (
       <kbd>Пробел</kbd>перевернуть
     </span>
     <span>
+      <kbd>S</kbd>произнести
+    </span>
+    <span>
       <kbd>[ ]</kbd>режим
     </span>
     <span>

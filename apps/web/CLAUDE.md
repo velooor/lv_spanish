@@ -10,10 +10,10 @@
 | `src/Nav.tsx`     | The floating glass nav with the gliding highlight                      |
 | `src/keys.ts`     | Keyboard-only use (R15): `useKeys`, `digitOf`, `isGo`                  |
 | `src/screens/`    | Train (R5, R6), topic picker, Stats (R8), Settings (R12), saved prefs  |
-| `src/exercises/`  | One component per exercise type: learn card, options, match round      |
+| `src/exercises/`  | One component per exercise type, and the 🔊 `Speak` button (R16)       |
 | `src/admin/`      | Materials: topics, JSON import, prompts with copy buttons, manual word |
 | `src/api.ts`      | Client for docs/API.md, given through context (tests pass a fake)      |
-| `src/platform.ts` | Date, clipboard, storage, native flag, version (injectable)            |
+| `src/platform.ts` | Date, clipboard, storage, native flag, version, speech (injectable)    |
 | `src/styles.css`  | The design system of docs/DESIGN.md                                    |
 | `public/icon.svg` | The icon master: flag in EU stars with Ñ; favicon and top bar (R10)    |
 | `assets/*.png`    | Icon and splash sources rendered from icon.svg (DESIGN.md § Icon)      |
