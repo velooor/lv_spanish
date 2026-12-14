@@ -14,8 +14,8 @@
     {
       "binding": "DB",
       "database_name": "lv_spanish",
-      // Placeholder until `wrangler d1 create lv_spanish` (docs/OPEN_QUESTIONS.md Q4).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Created 2026-12-14 with `wrangler d1 create lv_spanish` (docs/OPEN_QUESTIONS.md Q4).
+      "database_id": "6473304e-3a3d-4af4-b3df-3eef2175625e",
       "migrations_dir": "migrations",
     },
   ],

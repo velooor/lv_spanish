@@ -13,7 +13,7 @@ Android APK (WebView, API = production URL)   packages/domain (pure: schemas, SR
 
 - **`packages/domain`** — pure TypeScript, no I/O and no clock ("today" and a random function are passed in). Import schemas (zod, exported as JSON Schema), spaced repetition, session and match builders, distractors, verb forms. Used by both the Worker and the web app.
 - **`apps/api`** — the Worker. Validates every request with the domain schemas, reads and writes D1 through a small `Db` interface (the real D1 binding in production, `node:sqlite` in tests), and serves the web build from the same origin (`/` → SPA, `/api/*` → Hono).
-- **`apps/web`** — the single UI for web and Android (R0). On the web the API is the same origin; in the APK it is the production URL baked in at build time (`VITE_API_BASE`). `Capacitor.isNativePlatform()` shows the Android-only Upgrade button (the one deviation, REQUIREMENTS).
+- **`apps/web`** — the single UI for web and Android (R0). On the web the API is the same origin; in the APK it is the production URL baked in at build time (`VITE_API_BASE`). Production: <https://lv-spanish.lv-api.workers.dev> (repository variable `API_BASE`). `Capacitor.isNativePlatform()` shows the Android-only Upgrade button (the one deviation, REQUIREMENTS).
 - Online only: every answer is posted at once; nothing is cached on the device except the topic choice and mode (`localStorage`).
 
 ## Database (D1, `apps/api/migrations/*.sql`)

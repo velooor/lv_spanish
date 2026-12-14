@@ -9,7 +9,8 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Working setup carried over from lv_banking without the security parts (user's rule, 2026-12-14): CLAUDE tree, `docs/` (WORKFLOW, CODING_STANDARDS, TROUBLESHOOTING, PLAN, REQUIREMENTS, OPEN_QUESTIONS), Claude hooks (remember, merge guard, stop check), lefthook + tracked `.githooks` (pre-push refuses `main`), CI (`check`, `ai-review`), automerge workflow, PR template, AI review rules — 2026-12-14
 - [x] npm workspaces, TypeScript strict, ESLint strict-type-checked (zero warnings), Prettier, Vitest with coverage gates (80 % / 90 % domain) — 2026-12-14
 - [x] GitHub repository `velooor/lv_spanish` (public) created by Claude on the user's order (Q1) — 2026-12-14
-- [ ] **User** (Q2, Q4, Q5): repository secrets for AI review, automerge, Cloudflare deploy and APK signing
+- [x] **User** (Q4): Cloudflare login and secrets; D1 `lv_spanish` created, `API_BASE` set — 2026-12-14
+- [ ] **User** (Q2, Q5): automerge token, AI review key, APK signing key
 
 ## Phase 1 — Requirements and stack (2026-12-14)
 
@@ -51,7 +52,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Backlog
 
-- After the first deploy: try the production URL and an installed APK end to end, then set `API_BASE` (Q4)
+- After the first deploy: try https://lv-spanish.lv-api.workers.dev and an installed APK end to end
 
 - Offline mode (cache words, queue answers) [R0 says online only for now]
 - Typed answers (write the word, not only choose)

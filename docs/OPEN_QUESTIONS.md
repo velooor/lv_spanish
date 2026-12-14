@@ -14,10 +14,6 @@ The automerge workflow (`.github/workflows/automerge.yml`) is in place and match
 2. A fine-grained token for this repository only (Contents, Pull requests and Workflows read/write, Actions read), then `! gh secret set AUTOMERGE_TOKEN -R velooor/lv_spanish`.
 3. Optional: `! gh secret set ANTHROPIC_API_KEY -R velooor/lv_spanish` turns on the AI review (until then it passes without reviewing).
 
-### Q4. Cloudflare account for deploys (asked 2026-12-14)
-
-The deploy job (R13) needs two repository secrets: `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers" plus D1 edit) and `CLOUDFLARE_ACCOUNT_ID`. The D1 database `lv_spanish` must exist once: `npx wrangler login`, then `npx wrangler d1 create lv_spanish` and put its `database_id` into `apps/api/wrangler.jsonc` (Claude can do this once you have logged in: run `! npx wrangler login`). Until then, deploy skips. The APK calls `https://lv-spanish.velooor.workers.dev` (a guess at your workers.dev subdomain): after the first deploy, set the repository variable `API_BASE` to the real URL (`gh variable set API_BASE -b https://lv-spanish.<subdomain>.workers.dev`).
-
 ### Q5. Android signing key (asked 2026-12-14)
 
 APK upgrades install over the old app only if every release is signed with the same key. Claude can generate a keystore and store it as secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) with `gh secret set`, on your OK. Keep a backup of the keystore file somewhere safe outside the repo (losing it means uninstalling the app once). Until then the release job skips and PRs build a debug APK.
@@ -35,6 +31,10 @@ Which student's book and topic come first? An example of your homework helps tun
 The Android SDK is not installed on this Mac, so APKs are built in CI only; install Android Studio to run the app locally.
 
 ## Resolved
+
+### Q4. Cloudflare account for deploys — 2026-12-14
+
+The user logged in to wrangler and set the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Claude created the D1 database `lv_spanish` (`6473304e-3a3d-4af4-b3df-3eef2175625e`, in `apps/api/wrangler.jsonc`) and set the repository variable `API_BASE` to the production URL **https://lv-spanish.lv-api.workers.dev** (workers.dev subdomain `lv-api`), which the APK calls. The first merge to `main` runs the first deploy.
 
 ### Q6. GitHub token scope `workflow` — 2026-12-14
 
