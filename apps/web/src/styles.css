@@ -588,6 +588,9 @@ a {
   color: var(--muted);
   font-size: 0.95rem;
 }
+.gap-translation {
+  margin: -0.25rem 0 0.9rem;
+}
 
 .options {
   display: grid;
