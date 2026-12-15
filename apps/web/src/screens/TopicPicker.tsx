@@ -21,6 +21,8 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
   };
   // Keyboard (R15): the sheet takes focus when it opens.
   const sheet = useRef<HTMLDivElement>(null);
+  // Digits only while every topic has one (1–9); a longer list has no numbers at all (user, 2026-12-15).
+  const numbered = topics.length <= 9;
   useEffect(() => {
     sheet.current?.focus();
   }, []);
@@ -31,8 +33,8 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
         tabIndex={-1}
         className="sheet"
         onKeyDown={(e) => {
-          // Keyboard (R15): digits toggle topics, A all or none, Enter done, Esc close.
-          const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+          // Keyboard (R15): digits toggle topics (up to 9 topics), A all or none, Enter done, Esc close.
+          const d = numbered ? /^(?:Digit|Numpad)([1-9])$/.exec(e.code) : null;
           const t = d ? topics[Number(d[1]) - 1] : undefined;
           if (e.key === 'Escape') onClose();
           else if (t) toggle(t.id);
@@ -78,7 +80,7 @@ export const TopicPicker = ({ topics, selected, onDone, onClose }: Props) => {
           {topics.map((t, i) => (
             <li key={t.id}>
               <label className="check grow">
-                {i < 9 && (
+                {numbered && (
                   <kbd className="key" aria-hidden="true">
                     {i + 1}
                   </kbd>
