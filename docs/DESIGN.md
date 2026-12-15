@@ -75,7 +75,7 @@ Learning runs on the keyboard alone, without choosing anything by mouse (user, 2
 - **Pronunciation:** S says the Spanish when the 🔊 button is on screen (R16).
 - **Match:** 1–5 pick on the left, then 1–5 pick its pair on the right. The badges sit on the column that takes the next key, Esc drops a pick, and Enter goes on when the round is done.
 - **Summary:** Enter starts another session.
-- **Modes and topics:** [ and ] switch the mode. T opens the topic picker, where digits toggle topics, A selects all or none, Enter confirms and Esc closes. The sheet takes focus when it opens, and nothing behind it reacts to keys.
+- **Modes and topics:** [ and ] switch the mode. T opens the topic picker, where digits toggle topics (only when there are at most 9 topics; a longer list shows no numbers, user 2026-12-15), A selects all or none, Enter confirms and Esc closes. The sheet takes focus when it opens, and nothing behind it reacts to keys.
 - **Screens:** ← and → move between screens, in the nav's order.
 - **Hints:** `kbd.key` badges sit on the answers, tiles, buttons, the topic chip (T) and the picker. A legend under the exercise (`.keys-legend`) lists every key.
   - Hints show **everywhere on the web** and are hidden only in the Android app (`html[data-native]`, set in `main.tsx`).

@@ -163,6 +163,33 @@ describe('keyboard (R15)', () => {
     expect(screen.getByLabelText('Клавиши')).toHaveTextContent('1–4ответ');
   });
 
+  it('numbers topics only when there are at most 9: a longer list has no digit keys', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1,
+      title: `T${String(i + 1)}`,
+      position: i + 1,
+      words: 1,
+      grammar: 0,
+      verbs: 0,
+    }));
+    const onDone = vi.fn();
+    const { unmount } = render(
+      <TopicPicker topics={many} selected={[]} onDone={onDone} onClose={vi.fn()} />,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Темы' });
+    expect(sheet.querySelectorAll('li kbd')).toHaveLength(0);
+    press('Digit1', '1', sheet);
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked();
+    unmount();
+    render(
+      <TopicPicker topics={many.slice(0, 9)} selected={[]} onDone={onDone} onClose={vi.fn()} />,
+    );
+    const few = screen.getByRole('dialog', { name: 'Темы' });
+    expect(few.querySelectorAll('li kbd')).toHaveLength(9);
+    press('Digit1', '1', few);
+    expect(screen.getAllByRole('checkbox')[0]).toBeChecked();
+  });
+
   it('toggles all topics with A in the picker', () => {
     const onDone = vi.fn();
     render(
