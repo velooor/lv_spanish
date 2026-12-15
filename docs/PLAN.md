@@ -88,6 +88,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Polish instance "Krok po kroku": one code base, two apps (own Worker `lv-polish`, D1 `lv_polish`, site, APK `dev.lvpolish.app`, users, materials); Polish prompts, schemas and verbs; Polish flag with the EU stars, Ł icon; CI deploys and releases both [R18, ADR 0003] — 2026-12-15; checked locally on a Polish Worker and a Polish debug APK; production needs OPEN_QUESTIONS Q10
 - [x] Google's sign-in button without the white box around it (user, 2026-12-15) [R17] — 2026-12-15; checked with the real client id
 - [x] Rule: every request is for both apps unless the user names one; the Stop hook asks for the other app's twin, and a repo test keeps one-app values out of shared code (user's rule, 2026-12-15) [R18] — 2026-12-15
+- [x] Web Settings link to the newest APK of the app (both apps, each its own APK) [R12] — 2026-12-15
 
 ## Backlog
 

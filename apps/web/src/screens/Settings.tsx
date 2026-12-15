@@ -63,6 +63,19 @@ const Account = () => {
   );
 };
 
+/** On the web: a link to this app's newest APK (user, 2026-12-15), so a phone can install it. */
+const GetTheApp = () => {
+  const instance = useInstance();
+  return (
+    <>
+      <p className="muted">Веб-версия всегда последняя. Есть приложение для Android:</p>
+      <a className="btn wide" href={latestApkUrl(instance.apk)} download>
+        Скачать приложение для Android (APK)
+      </a>
+    </>
+  );
+};
+
 export const Settings = () => {
   const p = usePlatform();
   return (
@@ -73,7 +86,7 @@ export const Settings = () => {
         <p>
           Версия <b>{p.version}</b>
         </p>
-        {p.native ? <Upgrade /> : <p className="muted">Веб-версия всегда последняя.</p>}
+        {p.native ? <Upgrade /> : <GetTheApp />}
       </section>
     </>
   );
