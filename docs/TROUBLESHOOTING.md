@@ -8,6 +8,7 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Git and GitHub
 
+- **PRs merged (automerge green) but nothing reached `main` and no main pipeline ran.** · The stacked PRs were opened with `--base <previous PR's branch>`, so each merged into that branch; GitHub retargets to `main` only when the base branch is deleted. · Open one PR from the last branch of the stack to `main` (it carries them all). Every PR's base is `main`; the merge guard hook now blocks other bases. · 2026-12-15
 - **The `deploy` job fails: `Invalid format for Authorization header [code: 6111]` / `Authentication error [code: 10000]`.** · The `CLOUDFLARE_API_TOKEN` secret didn't hold a bare API token (a space, line break, quotes, `Bearer`, or the token's id instead of its value). · Roll the token in the Cloudflare dashboard (Workers Scripts: Edit + D1: Edit), set it again with `gh secret set CLOUDFLARE_API_TOKEN -R velooor/lv_spanish`, pasting only the value; the next merge deploys. · 2026-12-14
 
 - **The first push of `main` to a new GitHub repo is refused** by `.githooks/pre-push` (`protectMain.ts`). · The hook protects `main` always, including the very first push. · Push the commit to a `bootstrap` branch, create `main` from its SHA with `gh api repos/<owner>/<repo>/git/refs -f ref=refs/heads/main -f sha=<sha>`, set it as default, delete `bootstrap`. Pushing `.github/workflows` also needs the `workflow` scope: `gh auth refresh -h github.com -s workflow`. · 2026-12-14

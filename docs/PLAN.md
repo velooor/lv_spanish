@@ -93,6 +93,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Krok po kroku's background: the waving Polish flag with the official coat of arms (public domain), in the Spanish flag's style (user, 2026-12-15) [R9, R18] — 2026-12-15; the first, hand-drawn eagle was rejected by the user; checked on the local Polish preview
 - [x] Topic picker: number keys and their badges only when there are at most 9 topics; a longer list has none (user, 2026-12-15) [R15] — 2026-12-15
 - [x] All topics are trained by default, until the learner picks topics (user, 2026-12-15) [R5] — 2026-12-15
+- [x] #13 and #14 reached main through one PR (they had merged into their stack branches); the merge guard now blocks PRs with a base other than main [WORKFLOW §9] — 2026-12-15
 
 ## Backlog
 

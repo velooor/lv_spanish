@@ -22,7 +22,7 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian), and from the same
 - **Removed on request stays removed:** record it with the date.
 - **CLAUDE tree:** every code folder has a `CLAUDE.md`. Line 3 links its parent, and the parent links back. Local files say only what's true there and point to `docs/`.
 - **Before "done":** run fast checks while working. Run the full checks once, in the background (`tools/repo/heavy_checks.sh`). Look at a screenshot after visible changes, rebuild after code changes, then answer briefly: what changed, how it was checked, what wasn't done.
-- **Push without asking:** push each ready change to its pull request (check it is still open first). The user merges. **Several PRs may be open; each new PR's branch starts from the previous PR's branch, so merging them in order never conflicts** (user's rule, 2026-12-15).
+- **Push without asking:** push each ready change to its pull request (check it is still open first). The user merges. **Several PRs may be open; each new PR's branch starts from the previous PR's branch, so merging them in order never conflicts; every PR's base is `main`** (user's rule, 2026-12-15; the merge guard blocks other bases).
 - **Deploying:** CI deploys to production and releases the APK on every merge to `main` (user's rule, 2026-12-14). Claude never deploys by hand; finished work is shown on the local preview <http://localhost:8788> (`docs/WORKFLOW.md` §9).
 - **Watch CI in the background, without tokens:** after every push run `node tools/repo/src/ci.ts --wait` with `run_in_background` and carry on; never poll or sleep-loop. It reports when the run ends; fix any red job and push again. **Always in the background, never a foreground wait; when its completion notice arrives, report the result job by job, without being asked** (user's rule, 2026-12-14).
 - **Batch:** when several points are listed, do them all and answer point by point.
@@ -32,7 +32,7 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian), and from the same
 
 - `UserPromptSubmit` hook `.claude/hooks/remember.ts`: the "remember" reminder.
 - `PostToolUse` hook `.claude/hooks/push-preview.ts`: after every `git push`, rebuilds the web app and keeps the local preview on <http://localhost:8788> up, and builds + syncs the Android project (`apps/web/android`, ready to Run in Android Studio); tell the user both (user's rules, 2026-12-14).
-- `PreToolUse` hook `.claude/hooks/merge-guard.ts`: blocks Claude from labelling `automerge` or merging, even on request; only the user does.
+- `PreToolUse` hook `.claude/hooks/merge-guard.ts`: blocks Claude from labelling `automerge` or merging, even on request (only the user does), and from opening a PR whose base is not `main`.
 - `Stop` hook `.claude/hooks/stop-check.ts`, when code changed:
   - runs the tests;
   - requires docs and tests to have changed too;

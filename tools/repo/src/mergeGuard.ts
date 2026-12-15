@@ -1,7 +1,7 @@
 /**
  * PreToolUse hook logic: only the user labels a pull request `automerge` or merges it (user's
  * rule, 2026-12-13, after Claude labelled #23 on request). Claude is blocked even when asked,
- * and tells the user to add the label themselves.
+ * and tells the user to add the label themselves. It also keeps every PR's base on main.
  */
 export const REASON =
   "Only the user sets automerge or merges (user's rule, 2026-12-13). Don't add the label or merge, " +
@@ -29,6 +29,19 @@ export const isMergeAction = (command: string): boolean => {
   );
 };
 
+export const BASE_REASON =
+  "A pull request's base is always `main` (user's rule, 2026-12-15). Stacked PRs start their branch " +
+  "from the previous PR's branch, but target `main`: a PR based on another branch merges into that " +
+  'branch, and its work never reaches main (#13 and #14, 2026-12-15).';
+
+/** True for `gh pr create` or `gh pr edit` that sets a base other than main. */
+export const isOffMainBase = (command: string): boolean => {
+  const run = command.replace(/<<-?\s*['"]?(\w+)['"]?[\s\S]*?\n\s*\1\b/g, '');
+  if (!/\bgh\s+pr\s+(create|edit)\b/.test(unquoted(run))) return false;
+  const base = /(?:--base|-B)[=\s]+['"]?([^\s'"]+)/.exec(run);
+  return base !== null && base[1] !== 'main';
+};
+
 /** The hook's stdout for a raw stdin payload: a deny decision, or '' to let the call through. */
 export const mergeGuardOutput = (stdin: string): string => {
   let command: string;
@@ -38,12 +51,13 @@ export const mergeGuardOutput = (stdin: string): string => {
   } catch {
     return '';
   }
-  if (!isMergeAction(command)) return '';
+  const reason = isMergeAction(command) ? REASON : isOffMainBase(command) ? BASE_REASON : '';
+  if (!reason) return '';
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
-      permissionDecisionReason: REASON,
+      permissionDecisionReason: reason,
     },
   });
 };

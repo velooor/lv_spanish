@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMergeAction, mergeGuardOutput } from './mergeGuard.ts';
+import { isMergeAction, isOffMainBase, mergeGuardOutput } from './mergeGuard.ts';
 import { rememberOutput, REMINDER } from './remember.ts';
 import { isPush, pushPreview } from './pushPreview.ts';
 import { spawnSync } from 'node:child_process';
@@ -204,6 +204,25 @@ describe('merge guard hook (only the user sets automerge, 2026-12-13)', () => {
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
     expect(mergeGuardOutput('{"tool_input":{"command":"ls"}}')).toBe('');
     expect(mergeGuardOutput('not json')).toBe('');
+  });
+});
+
+describe('merge guard: every PR targets main (2026-12-15, after #13 and #14 merged into branches)', () => {
+  it('blocks creating or retargeting a PR onto another branch', () => {
+    expect(isOffMainBase('gh pr create --base feat/x --head feat/y --title "t"')).toBe(true);
+    expect(isOffMainBase('gh pr create -B feat/x --fill')).toBe(true);
+    expect(isOffMainBase('gh pr edit 13 --base=feat/x')).toBe(true);
+    const out = JSON.parse(
+      mergeGuardOutput('{"tool_input":{"command":"gh pr create --base feat/x --fill"}}'),
+    ) as { hookSpecificOutput: { permissionDecisionReason: string } };
+    expect(out.hookSpecificOutput.permissionDecisionReason).toMatch(/base is always `main`/);
+  });
+
+  it('lets PRs on main and other commands through', () => {
+    expect(isOffMainBase('gh pr create --base main --head feat/y --title "t"')).toBe(false);
+    expect(isOffMainBase('gh pr create --fill')).toBe(false);
+    expect(isOffMainBase('git switch -c feat/y feat/x')).toBe(false);
+    expect(isOffMainBase('git commit -m "gh pr create --base feat/x"')).toBe(false);
   });
 });
 
