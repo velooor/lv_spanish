@@ -63,6 +63,7 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Web UI
 
+- **A CSS rule like `min-width: min(100%, max-content)` does nothing.** · `max-content` (and the other intrinsic keywords) are not allowed inside `min()`/`max()`/`clamp()`, so the whole declaration is invalid and ignored. · Use `min-width: auto` on a flex item (its min-content) with `flex: 1 1 auto`, plus `max-width: 100%`. · 2026-12-15
 - **Google's sign-in button sits in a white rectangle** on the dark page. · The button is an iframe whose page is light; when the embedding element's `color-scheme` (dark, from `:root`) differs, the browser paints the frame's backdrop opaque. · `color-scheme: light` on `.google-button` (`styles.css`). A headless screenshot without a real client id does not show it: test with the real id on an allowed origin. · 2026-12-15
 
 - **Android Google sign-in: `[16] Account reauth failed`** (Credential Manager). · No Android OAuth client matches the installed APK's package + signing SHA-1; here the debug key's SHA-1 had been registered as the release one. · Read the SHA-1 from the APK Google sees: `apksigner verify --print-certs <apk>` (release: `6E:2F:80:0F:…`; debug on this Mac: `C2:EF:80:C8:…`) and register an Android client per package and key in the same project as the web client. · 2026-12-15
