@@ -2,10 +2,14 @@
 
 > Index: [docs/CLAUDE.md](CLAUDE.md) · data model: [ARCHITECTURE.md](ARCHITECTURE.md#database-d1-appsapimigrationssql)
 
-JSON in and out, same origin as the web app (CORS open for the Android WebView origin `https://localhost` and `capacitor://localhost`). No auth (R11). Every body and query is validated with the domain schemas; an invalid one gets `400 { "error": string, "issues"?: [{ "path": string, "message": string }] }`.
+JSON in and out, same origin as the web app (CORS open for the Android WebView origin `https://localhost` and `capacitor://localhost`). **Accounts (R17):** every route except the sign-in ones needs `Authorization: Bearer <token>` (the app's own session token); without a valid one it answers `401 { error }`. Materials are shared; sessions, answers and stats are the signed-in user's. Every body and query is validated with the domain schemas; an invalid one gets `400 { "error": string, "issues"?: [{ "path": string, "message": string }] }`.
 
 | Method & path            | Body / query                                                              | Returns                                                                                                               |
 | ------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/auth/google`  | `{ idToken }` (a Google ID token; open route)                             | `{ token, user: { id, email, name } }`; `401` bad token, `503` client id not configured                               |
+| `POST /api/auth/dev`     | `{ email }` (open route; only with `DEV_LOGIN=1`, local and e2e)          | as above; `404` everywhere else (production)                                                                          |
+| `POST /api/auth/logout`  | —                                                                         | `{ ok: true }`; ends this session only                                                                                |
+| `GET /api/me`            | —                                                                         | `{ id, email, name }`                                                                                                 |
 | `GET /api/topics`        | —                                                                         | `[{ id, title, position, words, grammar, verbs }]` in order                                                           |
 | `POST /api/topics`       | `{ title }`                                                               | the topic (added last)                                                                                                |
 | `PATCH /api/topics/:id`  | `{ title?, position? }`                                                   | the topic; `position` moves it and renumbers the others                                                               |

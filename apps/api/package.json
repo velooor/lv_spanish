@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "db:local": "wrangler d1 migrations apply lv_spanish --local",
-    "dev": "npm run db:local && wrangler dev --local --port 8788",
+    "dev": "npm run db:local && wrangler dev --local --port 8788 --var DEV_LOGIN:1",
     "deploy": "wrangler d1 migrations apply lv_spanish --remote && wrangler deploy"
   },
   "dependencies": {

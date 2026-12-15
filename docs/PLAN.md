@@ -83,12 +83,12 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 ## Phase 9 — Shared app (user, 2026-12-15)
 
 - [x] Mixed brings a word's related tasks: its verb conjugation and the grammar gaps it fills, from any topic, and keeps a third of the session for grammar and verbs [R6] — 2026-12-15
-- [ ] Accounts: Google sign-in, progress and statistics per person, materials shared; today's statistics stay with the owner's account [R17]
-- [ ] Polish instance: groundwork (ADR, instance config) [backlog]
+- [x] Accounts: Google sign-in (web button, Android account picker), progress and statistics per person, materials shared, the owner's email claims the earlier learning, sign-in only without a session [R17] — 2026-12-15; checked locally with the dev sign-in; production waits for the Google setup (OPEN_QUESTIONS Q9)
+- [x] Polish instance: the plan as ADR 0003 (proposed); auth reads its client id and owner from configuration, nothing Spanish-specific [backlog] — 2026-12-15
 
 ## Backlog
 
-- **Accounts (user, 2026-12-14: "I am going to share the app with others"):** sign in with Google; each person gets their own progress and statistics. This is a deliberate exception to R11 (no login) and the no-security rule, asked for by the user. Open points for later: whether the word bank and topics are shared or per person, and who may edit materials.
+- **Polish instance** (user, 2026-12-15): the same code base deployed twice: own D1, Worker, web, APK, users, materials, title, background and icon. Plan: [ADR 0003](adr/0003-instances.md).
 - Offline mode (cache words, queue answers) [R0 says online only for now]
 - Typed answers (write the word, not only choose)
 - Full verb conjugation tables (fill all six forms)

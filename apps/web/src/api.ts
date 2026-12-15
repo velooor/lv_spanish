@@ -1,6 +1,7 @@
 /** The client for docs/API.md. Screens get it from context, so tests pass a fake. */
 import type { Answer, Counts, Issue, Kind, Mode, Session } from '@lvs/domain';
 import { createContext, useContext } from 'react';
+import type { Auth } from './auth.ts';
 
 export interface Topic {
   id: number;
@@ -64,6 +65,22 @@ export interface Api {
   session: (topics: number[], mode: Mode, today: string) => Promise<Session>;
   answer: (today: string, answers: Answer[]) => Promise<void>;
   stats: (today: string) => Promise<Stats>;
+  /** R17: exchanges a Google ID token for the app's own session. */
+  signInGoogle: (idToken: string) => Promise<SignedIn>;
+  /** Local development only (the server refuses it in production). */
+  signInDev: (email: string) => Promise<SignedIn>;
+  me: () => Promise<Account>;
+  signOut: () => Promise<void>;
+}
+
+export interface Account {
+  id: number;
+  email: string | null;
+  name: string | null;
+}
+export interface SignedIn {
+  token: string;
+  user: Account;
 }
 
 /** An API error with the server's message and per-field issues. */
@@ -79,15 +96,23 @@ export class ApiError extends Error {
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i)): Api => {
+/**
+ * `auth` adds the session token to every request; a 401 means the session is gone, so the device
+ * signs out and the app shows the sign-in screen (R17).
+ */
+export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i), auth?: Auth): Api => {
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const token = auth?.token();
     const res = await fetcher(`${base}/api${path}`, {
       method,
-      ...(body === undefined
-        ? {}
-        : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+      headers: {
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string; issues?: Issue[] };
+    if (res.status === 401 && token) auth?.set(null);
     if (!res.ok)
       throw new ApiError(data.error ?? `HTTP ${String(res.status)}`, res.status, data.issues);
     return data as T;
@@ -116,6 +141,12 @@ export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i)): A
       await call('POST', '/answers', { today, answers });
     },
     stats: (today) => call('GET', `/stats?today=${today}`),
+    signInGoogle: (idToken) => call('POST', '/auth/google', { idToken }),
+    signInDev: (email) => call('POST', '/auth/dev', { email }),
+    me: () => call('GET', '/me'),
+    signOut: async () => {
+      await call('POST', '/auth/logout', {});
+    },
   };
 };
 

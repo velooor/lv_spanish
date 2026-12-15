@@ -8,8 +8,10 @@
 | ----------------- | ---------------------------------------------------------------------- |
 | `src/App.tsx`     | Shell: top bar, hash screens (`#/stats`, `#/admin`, `#/settings`), ← → |
 | `src/Nav.tsx`     | The floating glass nav with the gliding highlight                      |
+| `src/auth.ts`     | The device's session token (R17); `useSignedIn`                        |
+| `src/google.ts`   | Google sign-in: web button, Android account picker (R17)               |
 | `src/keys.ts`     | Keyboard-only use (R15): `useKeys`, `digitOf`, `isGo`                  |
-| `src/screens/`    | Train (R5, R6), topic picker, Stats (R8), Settings (R12), saved prefs  |
+| `src/screens/`    | Train (R5, R6), topic picker, Stats (R8), Settings (R12), SignIn (R17) |
 | `src/exercises/`  | One component per exercise type, and the 🔊 `Speak` button (R16)       |
 | `src/admin/`      | Materials: topics, JSON import, prompts with copy buttons, manual word |
 | `src/api.ts`      | Client for docs/API.md, given through context (tests pass a fake)      |

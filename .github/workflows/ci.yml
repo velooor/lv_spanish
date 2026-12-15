@@ -86,6 +86,8 @@ jobs:
       # The APK calls the production Worker (docs/ARCHITECTURE.md; OPEN_QUESTIONS Q4).
       VITE_API_BASE: ${{ vars.API_BASE || 'https://lv-spanish.lv-api.workers.dev' }}
       VITE_APP_VERSION: 1.${{ github.run_number }}
+      # Google sign-in in the app (R17; OPEN_QUESTIONS Q9): the OAuth web client id.
+      VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
       APP_VERSION_NAME: 1.${{ github.run_number }}
       APP_VERSION_CODE: ${{ github.run_number }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -180,7 +182,17 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Accounts (R17): the Google OAuth web client id, and the owner's email (a secret, so it is
+      # not in the public repo) that takes the learning done before accounts existed.
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
     steps:
+      # Without a client id nobody could sign in, so production keeps the old version instead.
+      - name: Require the Google sign-in settings
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          test -n "$GOOGLE_CLIENT_ID" || { echo "::error::Set the repository variable GOOGLE_WEB_CLIENT_ID (OPEN_QUESTIONS Q9)"; exit 1; }
+          test -n "$OWNER_EMAIL" || { echo "::error::Set the repository secret OWNER_EMAIL (OPEN_QUESTIONS Q9)"; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         if: env.CLOUDFLARE_API_TOKEN != ''
@@ -193,8 +205,13 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != ''
         env:
           VITE_APP_VERSION: 1.${{ github.run_number }}
-      - run: npm run deploy -w @lvs/api
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      - run: npm run deploy -w @lvs/api -- --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"
         if: env.CLOUDFLARE_API_TOKEN != ''
+      - name: Owner email as a Worker secret
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: apps/api
+        run: printf '%s' "$OWNER_EMAIL" | npx wrangler secret put OWNER_EMAIL
 
   release:
     # A new APK release on every merge to main (R12, R13), after the deploy it talks to.

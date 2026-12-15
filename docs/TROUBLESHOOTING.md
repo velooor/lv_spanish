@@ -44,6 +44,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Tests
 
+- **A keyboard test does nothing when the key is fired at `window`** (`fireEvent.keyDown(window, { key: 'Enter' })` never reaches a `useKeys` handler). · The test event does not travel like a real key press, which starts at the page. · Fire test keys at `document.body`, as `Keys.test.tsx` does with its `press` helper. · 2026-12-15
+
 - **"Tests 58 passed" while whole files failed to load.** · A file that fails to import counts under `Test Files … failed` and adds no tests. · When filtering Vitest output, grep for `Test Files|FAIL` as well as `Tests`. After deleting a file, grep for its imports. · 2026-12-11
 - **A formatted string "equals" yet `toBe` fails.** · `Intl` puts a non-breaking space (U+00A0) in numbers and currencies. Testing Library's text queries normalise it; plain `toBe` does not. · Compare with `.replace(/\s/g, ' ')`, or use `getByText`. · 2026-12-11
 - **`as HTMLButtonElement` flagged as an unnecessary cast** in tests. · Use the generic query: `getByRole<HTMLButtonElement>('button', …)`. · 2026-12-11

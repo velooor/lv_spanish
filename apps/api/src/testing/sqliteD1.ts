@@ -7,12 +7,18 @@ import type { D1Like, D1Statement, Param } from '../db.ts';
 
 const MIGRATIONS = join(import.meta.dirname, '../../migrations');
 
-export const sqliteD1 = (): D1Like => {
+/**
+ * A fresh in-memory database with every migration applied. `seed` runs its SQL just before the
+ * named migration, to test how a migration treats existing rows.
+ */
+export const sqliteD1 = (seed?: { before: string; sql: string }): D1Like => {
   const db = new DatabaseSync(':memory:');
   for (const f of readdirSync(MIGRATIONS)
     .filter((n) => n.endsWith('.sql'))
-    .sort())
+    .sort()) {
+    if (seed && f.startsWith(seed.before)) db.exec(seed.sql);
     db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
+  }
   const statement = (sql: string, params: Param[] = []): D1Statement => ({
     bind: (...values) => statement(sql, values),
     all: <T>() => Promise.resolve({ results: db.prepare(sql).all(...params) as T[] }),

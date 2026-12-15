@@ -10,7 +10,7 @@ Carried over from lv_banking on 2026-12-14, which adopted the user's portable pr
 
 | Principle                                                     | User's decision (wins)                                                                                                                                           |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rule 0: sensitive data never leaves the project folder        | Not applicable: a learning app with no security needs (2026-12-14).                                                                                              |
+| Rule 0: sensitive data never leaves the project folder        | Not applicable: a learning app with no security needs (2026-12-14). Exception ordered by the user (2026-12-15): Google sign-in with per-user progress (R17).     |
 | §5: big change → plan, then wait for "go"                     | When told to work autonomously ("no questions", "work as long as possible"), write the plan into `docs/PLAN.md` and proceed. Blockers go to `OPEN_QUESTIONS.md`. |
 | §9: production only on the user's direct order                | CI deploys and releases the APK on every merge to `main` (2026-12-14); the merge is the user's order.                                                            |
 | §9: commit only when the user asks                            | Commit on feature branches, one step per commit, and **push each ready change to its pull request without asking**: the user merges, or labels it `automerge`.   |

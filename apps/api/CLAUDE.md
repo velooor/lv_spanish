@@ -9,6 +9,7 @@
 | `wrangler.jsonc`          | Worker name, D1 binding `DB`, static assets from `../web/dist`         |
 | `migrations/*.sql`        | D1 schema; append a new numbered file, never edit an applied one       |
 | `src/app.ts`              | Hono routes (docs/API.md), validation, error shape, CORS for Capacitor |
+| `src/auth.ts`             | Accounts (R17): Google token check, owner claim, session tokens        |
 | `src/content.ts`          | Topics, words, imports, prompts and schemas (R1–R4)                    |
 | `src/training.ts`         | Sessions, answers, stats (R5–R8) over the domain rules                 |
 | `src/db.ts`               | The D1 slice the app uses (`D1Like`) and query helpers                 |

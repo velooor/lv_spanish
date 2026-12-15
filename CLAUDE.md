@@ -70,4 +70,4 @@ bash tools/repo/heavy_checks.sh <dir outside repo> [delay]   # background full c
 - **Validate at the edges** (input, stored data, external feeds). Never use `any`.
 - **Git:** Conventional Commits on feature branches. Never `--no-verify` or `git add -f`. `main` changes only through pull requests; the user merges or labels `automerge`, Claude never does. **PR title** is a plain sentence of what changes for the user (no `feat:` prefix); the body fills every section of `.github/pull_request_template.md`. `docs/WORKFLOW.md` §9.
 - KISS and SOLID: few dependencies; inject side effects; CLIs are `main(argv, deps)`; atomic writes (`CODING_STANDARDS.md` §8–10).
-- **No security work** (user's rule, 2026-12-14): don't add auth, allowlists, data guards or privacy checks unless the user asks.
+- **No security work** (user's rule, 2026-12-14): don't add auth, allowlists, data guards or privacy checks unless the user asks. The user asked for Google sign-in with per-user progress (R17, 2026-12-15); nothing beyond it.

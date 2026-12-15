@@ -25,12 +25,23 @@ Android APK (WebView, API = production URL)   packages/domain (pure: schemas, SR
 | `words`         | `id`, `es`, `ru`, `note`, `topic_id` (nullable; deleting the topic sets it null), `created_at`; unique `(es, ru)`, and the API also refuses a copy differing only in letter case or spaces (domain `dupKey`, R2) |
 | `grammar_items` | `id`, `topic_id`, `sentence` (one `___`), `answer`, `options` (JSON array of wrong options), `hint`, `explanation`; unique `(sentence, answer)`                                                                  |
 | `verbs`         | `id`, `topic_id`, `infinitive`, `ru`, `tense`, `forms` (JSON array of 6: yo … ellos); unique `(infinitive, tense)`                                                                                               |
-| `progress`      | `(kind, item_id, direction)`, `box`, `due_on` (`YYYY-MM-DD`), `lapses`, `correct`, `wrong`, `last_seen`                                                                                                          |
-| `answers`       | `id`, `kind`, `item_id`, `direction`, `correct`, `answered_on` — a log for "answers today" and accuracy                                                                                                          |
+| `users`         | `id`, `google_sub` (unique), `email` (unique), `name`, `created_at`; row 1 is the owner (R17)                                                                                                                    |
+| `auth_sessions` | `token_hash` (SHA-256 of the session token), `user_id`, `created_at`, `last_seen` (updated at most daily)                                                                                                        |
+| `progress`      | `(user_id, kind, item_id, direction)`, `box`, `due_on` (`YYYY-MM-DD`), `lapses`, `correct`, `wrong`, `last_seen`                                                                                                 |
+| `answers`       | `id`, `user_id`, `kind`, `item_id`, `direction`, `correct`, `answered_on` — a log for "answers today" and accuracy                                                                                               |
 | `prompts`       | `kind` (`words`/`grammar`/`verbs`), `text`, `updated_at` — seeded once from the domain defaults, then edited by the learner                                                                                      |
 | `schemas`       | `kind`, `json` — written from the domain schema whenever it differs (on read), so the stored copy never disagrees with the code                                                                                  |
 
 `direction`: words `es-ru` / `ru-es`; grammar `gap`; verbs `p0`…`p5` (the person). A row in `progress` exists once an item was answered; no row means **new**.
+
+## Accounts (R17, `apps/api/src/auth.ts`, `apps/web/src/auth.ts`)
+
+- **Sign-in:** the device gets a Google ID token (web: Google Identity Services button, `google.ts`; Android: `@capgo/capacitor-social-login`, because Google blocks sign-in inside WebViews) and posts it to `POST /api/auth/google`. The Worker checks it with WebCrypto against Google's public keys (fetched once per isolate, again for an unknown key id): RS256 signature, issuer, audience = `GOOGLE_CLIENT_ID`, expiry, verified email.
+- **Session:** the Worker answers with its own random token (32 bytes) and stores only its SHA-256 in `auth_sessions`. The device keeps the token in `localStorage` (`lvs.session`): it survives restarts and is wiped by uninstalling, so sign-in comes back only after a reinstall or "Выйти". Sessions never expire. A `401` signs the device out.
+- **Owner:** migration `0002_users.sql` moves all earlier progress and answers to user 1. The first sign-in whose verified email equals the Worker secret `OWNER_EMAIL` (case-insensitive) takes user 1; anyone else gets a new user. The email is a secret, so it is not in the public repository.
+- **Scope:** materials are shared; `progress` and `answers` are filtered and written by `user_id`.
+- **Local and e2e:** `wrangler dev --var DEV_LOGIN:1` enables `POST /api/auth/dev` (email only). Local web builds have no Google client id, so the sign-in screen shows an email form instead. Production never sets `DEV_LOGIN` (the route answers 404).
+- **Configuration:** repository variable `GOOGLE_WEB_CLIENT_ID` (web build, APK, Worker var `GOOGLE_CLIENT_ID`) and secret `OWNER_EMAIL` (Worker secret). The deploy job stops before deploying when either is missing.
 
 ## Spaced repetition
 

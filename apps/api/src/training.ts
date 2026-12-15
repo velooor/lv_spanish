@@ -37,12 +37,12 @@ const toState = (r: ProgressRow): ReviewState => ({
   lastSeen: r.lastSeen,
 });
 
-const loadProgress = async (db: Q): Promise<Map<string, ReviewState>> =>
+/** One learner's progress (R17: progress is per user). */
+const loadProgress = async (db: Q, userId: number): Promise<Map<string, ReviewState>> =>
   new Map(
-    (await db.all<ProgressRow>(`SELECT ${PROGRESS_COLS} FROM progress`)).map((r) => [
-      progressKey(r.kind as Answer['kind'], r.itemId, r.direction),
-      toState(r),
-    ]),
+    (
+      await db.all<ProgressRow>(`SELECT ${PROGRESS_COLS} FROM progress WHERE user_id = ?`, userId)
+    ).map((r) => [progressKey(r.kind as Answer['kind'], r.itemId, r.direction), toState(r)]),
   );
 
 interface GrammarRow {
@@ -85,6 +85,7 @@ export const createSession = async (
   db: Q,
   query: { topics: number[]; mode: Mode; today: Day; size: number },
   rng: Rng,
+  userId: number,
 ): Promise<Session> => {
   const t = query.topics;
   const words = await db.all<Word>(
@@ -103,7 +104,7 @@ export const createSession = async (
     verbs,
     bank,
     ...(related ? { related } : {}),
-    progress: await loadProgress(db),
+    progress: await loadProgress(db, userId),
     mode: query.mode,
     today: query.today,
     size: query.size,
@@ -112,16 +113,22 @@ export const createSession = async (
 };
 
 /** Applies `review()` to each answer and logs it; answers to unknown items are ignored. */
-export const saveAnswers = async (db: Q, today: Day, answers: Answer[]): Promise<void> => {
-  const progress = await loadProgress(db);
+export const saveAnswers = async (
+  db: Q,
+  userId: number,
+  today: Day,
+  answers: Answer[],
+): Promise<void> => {
+  const progress = await loadProgress(db, userId);
   const stmts = answers.flatMap((a) => {
     const key = progressKey(a.kind, a.itemId, a.direction);
     const next = review(progress.get(key), a.correct, today);
     progress.set(key, next);
     return [
       db.stmt(
-        `INSERT OR REPLACE INTO progress (kind, item_id, direction, box, due_on, lapses, correct, wrong, last_seen)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO progress (user_id, kind, item_id, direction, box, due_on, lapses, correct, wrong, last_seen)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        userId,
         a.kind,
         a.itemId,
         a.direction,
@@ -133,7 +140,8 @@ export const saveAnswers = async (db: Q, today: Day, answers: Answer[]): Promise
         next.lastSeen,
       ),
       db.stmt(
-        'INSERT INTO answers (kind, item_id, direction, correct, answered_on) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO answers (user_id, kind, item_id, direction, correct, answered_on) VALUES (?, ?, ?, ?, ?, ?)',
+        userId,
         a.kind,
         a.itemId,
         a.direction,
@@ -145,19 +153,21 @@ export const saveAnswers = async (db: Q, today: Day, answers: Answer[]): Promise
   await db.batch(stmts);
 };
 
-export const getStats = async (db: Q, today: Day) => {
+export const getStats = async (db: Q, userId: number, today: Day) => {
   const items = await db.all<StatItem>(
     `SELECT 'word' AS kind, id, topic_id AS topicId FROM words
      UNION ALL SELECT 'grammar', id, topic_id FROM grammar_items
      UNION ALL SELECT 'verb', id, topic_id FROM verbs`,
   );
-  const { byTopic, total } = computeStats(items, await loadProgress(db), today);
+  const { byTopic, total } = computeStats(items, await loadProgress(db, userId), today);
   const day = await db.first<{ n: number; ok: number | null }>(
-    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers WHERE answered_on = ?',
+    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers WHERE user_id = ? AND answered_on = ?',
+    userId,
     today,
   );
   const all = await db.first<{ n: number; ok: number | null }>(
-    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers',
+    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers WHERE user_id = ?',
+    userId,
   );
   const topics = (await listTopics(db)).map((t) => ({
     id: t.id,
