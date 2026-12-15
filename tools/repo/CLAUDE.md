@@ -6,7 +6,7 @@
 
 TypeScript run straight by Node 22 (type stripping; no build, no dependencies beyond Node built-ins).
 
-- `src/remember.ts`, `src/stopCheck.ts`, `src/mergeGuard.ts`: the logic of the Claude hooks. `.claude/hooks/*.ts` are thin entry points.
+- `src/remember.ts`, `src/stopCheck.ts`, `src/mergeGuard.ts`: the logic of the Claude hooks. `mergeGuard.ts` also blocks PRs whose base is not `main`. `.claude/hooks/*.ts` are thin entry points.
 - `src/protectMain.ts`: the pre-push rule that refuses pushes to `main` (run from `.githooks/pre-push`).
 - `src/claudeTree.ts`: the CLAUDE tree rules, checked by `claudeTree.test.ts` on the real repo.
 - `src/instances.test.ts`: both apps from one code base (user's rule, 2026-12-15): no one-app values in shared code, and every app has its icon, Worker, D1, flavor and CI row.

@@ -109,7 +109,7 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 ## 9. Push rules
 
 - **Push each ready change without asking**; the user reviews and merges.
-- **Several pull requests may be open at once, stacked** (user's rule, 2026-12-15, replacing "one open at a time"): a new PR's branch starts from the previous open PR's branch (its base stays `main`), so the user can merge them in order without fixing conflicts. When nothing is open, branch from `origin/main`.
+- **Several pull requests may be open at once, stacked** (user's rule, 2026-12-15, replacing "one open at a time"): a new PR's branch starts from the previous open PR's branch (its base stays `main`; the merge guard hook blocks `gh pr create`/`edit` with another base, after #13 and #14 merged into branches instead of main, 2026-12-15), so the user can merge them in order without fixing conflicts. When nothing is open, branch from `origin/main`.
 - **Before every push, check the pull request is still open** (`gh pr view N --json state`). If it was merged, branch fresh (from the newest open PR's branch, else `origin/main`) and open a new one; never push onto a merged branch.
 - **Deploying: CI does it on every merge to `main`** (production Worker + D1 migrations, and a new APK release) (user's rule, 2026-12-14). Claude never deploys by hand and never merges, so production changes only when the user merges.
 - **Showing finished work: the local preview, refreshed on every push** by the `push-preview.ts` hook (§11) and when work is ready by the Stop hook. `npm run preview` builds the web app and serves app + API with a local D1 at <http://localhost:8788>; the Stop hook (re)starts it when app code changed and checks passed, and prints the URL. Android: `cd apps/web && npx cap sync android && npx cap open android` (needs Android Studio; Q-list in `OPEN_QUESTIONS.md`).
@@ -146,7 +146,7 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 
 ## 11. Hooks (`.claude/hooks/` + `.claude/settings.json`)
 
-- `merge-guard.ts` (`PreToolUse`, Bash): denies merging and `automerge` labelling (logic `mergeGuard.ts`; it ignores quoted text and here-documents, so a commit message or doc edit that only mentions them passes).
+- `merge-guard.ts` (`PreToolUse`, Bash): denies merging, `automerge` labelling, and `gh pr create`/`edit` with a base other than `main` (logic `mergeGuard.ts`; it ignores quoted text and here-documents, so a commit message or doc edit that only mentions them passes).
 - `push-preview.ts` (`PostToolUse`, Bash): after a real `git push` (not text that mentions it), runs `npm run build -w @lvs/web`, then makes sure <http://localhost:8788> answers (starts `npm run preview` detached if not) and prints the URL; then runs `npm run android -w @lvs/web` (the Spanish app into `dist-android`, `cap sync`), so `apps/web/android` is ready to Run in Android Studio. Claude passes both on to the user. Logic `pushPreview.ts` (user's rules, 2026-12-14: every push is checkable on localhost and on Android).
 - `remember.ts` (`UserPromptSubmit`): adds the §2 reminder when the prompt says remember, from now on or never again.
 - `stop-check.ts` (`Stop`): acts only when code changed since the last check (`.claude/hooks/.last-check`, gitignored); files git ignores (build output, Gradle, local env) never count. It:
