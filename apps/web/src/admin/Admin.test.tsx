@@ -240,6 +240,10 @@ describe('Admin — words of a topic', () => {
     expect(p.queryByRole('button', { name: 'Отмена' })).not.toBeInTheDocument();
 
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    // The save above may still hold the panel busy (buttons disabled) on a loaded machine.
+    await waitFor(() => {
+      expect(p.getAllByRole('button', { name: 'Удалить' })[0]).toBeEnabled();
+    });
     fireEvent.click(p.getAllByRole('button', { name: 'Удалить' })[0]!);
     await waitFor(() => {
       expect(api.deleteWord).toHaveBeenCalledWith(1);
