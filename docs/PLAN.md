@@ -83,7 +83,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 ## Phase 9 — Shared app (user, 2026-12-15)
 
 - [x] Mixed brings a word's related tasks: its verb conjugation and the grammar gaps it fills, from any topic, and keeps a third of the session for grammar and verbs [R6] — 2026-12-15
-- [x] Accounts: Google sign-in (web button, Android account picker), progress and statistics per person, materials shared, the owner's email claims the earlier learning, sign-in only without a session [R17] — 2026-12-15; checked locally with the dev sign-in; production waits for the Google setup (OPEN_QUESTIONS Q9)
+- [x] Accounts: Google sign-in (web button, Android account picker), progress and statistics per person, materials shared, the owner's email claims the earlier learning, sign-in only without a session [R17] — 2026-12-15; checked locally with the dev sign-in; production waits for the Google setup (OPEN_QUESTIONS Q9); `/privacy.html` added because Google requires it to publish
 - [x] Polish instance: the plan as ADR 0003 (proposed); auth reads its client id and owner from configuration, nothing Spanish-specific [backlog] — 2026-12-15
 
 ## Backlog

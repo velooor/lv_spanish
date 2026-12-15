@@ -4,6 +4,7 @@ import stars from '../public/bg-stars.svg?raw';
 import { Nav } from './Nav.tsx';
 import { Runway } from './screens/Runway.tsx';
 import icon from '../public/icon.svg?raw';
+import privacy from '../public/privacy.html?raw';
 import css from './styles.css?raw';
 import { useCountUp } from './useCountUp.ts';
 
@@ -71,6 +72,13 @@ describe('useCountUp', () => {
 });
 
 describe('background (DESIGN.md, user 2026-12-14)', () => {
+  it('has the privacy policy Google needs to publish sign-in (R17)', () => {
+    // Served at /privacy.html (the link in the Google sign-in branding, OPEN_QUESTIONS Q9).
+    for (const text of ['Политика конфиденциальности', 'Privacy policy', 'Google', 'Cloudflare'])
+      expect(privacy).toContain(text);
+    expect(privacy).toContain('github.com/velooor/lv_spanish/issues');
+  });
+
   it('draws the icon with big stars (user, 2026-12-14)', () => {
     const top = /points="256\.0,(\d+\.\d)[^"]*256\.0,(\d+\.\d)/.exec(icon);
     // The top star: tip to inner point spans the outer radius (34) minus the inner offset.
