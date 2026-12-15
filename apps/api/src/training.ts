@@ -65,6 +65,22 @@ interface VerbRow {
 
 const inTopics = (n: number) => `topic_id IN (${placeholders(n)})`;
 
+const GRAMMAR_COLS = 'id, topic_id AS topicId, sentence, answer, options, hint, explanation';
+const VERB_COLS = 'id, topic_id AS topicId, infinitive, ru, tense, forms';
+
+/** Grammar items and verbs of the given topics, or of the whole bank when `topics` is null. */
+const loadTasks = async (db: Q, topics: number[] | null) => {
+  const where = topics ? ` WHERE ${inTopics(topics.length)}` : ' LIMIT 5000';
+  const args = topics ?? [];
+  const grammar = (
+    await db.all<GrammarRow>(`SELECT ${GRAMMAR_COLS} FROM grammar_items${where}`, ...args)
+  ).map(({ options, ...g }): Grammar => ({ ...g, wrong: JSON.parse(options) as string[] }));
+  const verbs = (await db.all<VerbRow>(`SELECT ${VERB_COLS} FROM verbs${where}`, ...args)).map(
+    (v): Verb => ({ ...v, tense: v.tense as Tense, forms: JSON.parse(v.forms) as string[] }),
+  );
+  return { grammar, verbs };
+};
+
 export const createSession = async (
   db: Q,
   query: { topics: number[]; mode: Mode; today: Day; size: number },
@@ -75,26 +91,18 @@ export const createSession = async (
     `SELECT id, es, ru, note, topic_id AS topicId FROM words WHERE ${inTopics(t.length)}`,
     ...t,
   );
-  const grammar = (
-    await db.all<GrammarRow>(
-      `SELECT id, topic_id AS topicId, sentence, answer, options, hint, explanation FROM grammar_items WHERE ${inTopics(t.length)}`,
-      ...t,
-    )
-  ).map(({ options, ...g }): Grammar => ({ ...g, wrong: JSON.parse(options) as string[] }));
-  const verbs = (
-    await db.all<VerbRow>(
-      `SELECT id, topic_id AS topicId, infinitive, ru, tense, forms FROM verbs WHERE ${inTopics(t.length)}`,
-      ...t,
-    )
-  ).map((v): Verb => ({ ...v, tense: v.tense as Tense, forms: JSON.parse(v.forms) as string[] }));
+  const { grammar, verbs } = await loadTasks(db, t);
   const bank = await db.all<WordRow>(
     'SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT 5000',
   );
+  // Mixed: a word's related verb and grammar tasks may sit in another topic (R6).
+  const related = query.mode === 'mixed' ? await loadTasks(db, null) : undefined;
   return buildSession({
     words,
     grammar,
     verbs,
     bank,
+    ...(related ? { related } : {}),
     progress: await loadProgress(db),
     mode: query.mode,
     today: query.today,

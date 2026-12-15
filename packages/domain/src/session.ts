@@ -9,6 +9,7 @@ import {
   VERB_DIRECTIONS,
   type Word,
 } from './model.ts';
+import { normText } from './dedupe.ts';
 import { type Rng, shuffle } from './random.ts';
 import type { ItemKind, Mode } from './schemas.ts';
 import { compareByPriority, isDue, type ReviewState } from './srs.ts';
@@ -71,6 +72,11 @@ export interface SessionInput {
   verbs: readonly Verb[];
   /** Every word in the bank, for distractors and matching when the topics are small. */
   bank: readonly Word[];
+  /**
+   * Every grammar item and verb in the bank (Mixed only): a word's related tasks come with it even
+   * when they were imported under another topic. Optional; without it only the topics' own are used.
+   */
+  related?: { grammar: readonly Grammar[]; verbs: readonly Verb[] };
   progress: ProgressMap;
   mode: Mode;
   today: Day;
@@ -267,18 +273,29 @@ const lookup = (input: SessionInput): Lookup => ({
   verb: new Map(input.verbs.map((v) => [v.id, v])),
 });
 
-/** Word units that are new (never answered) become learn cards, then their tests, in chunks. */
-const withLearnCards = (units: Unit[], input: SessionInput, byId: Lookup): Exercise[] => {
+/**
+ * Word units that are new (never answered) become learn cards, then their tests, in chunks. A word's
+ * followers (its related tasks in Mixed) come right after its test.
+ */
+const withLearnCards = (
+  units: Unit[],
+  input: SessionInput,
+  byId: Lookup,
+  followers: ReadonlyMap<string, readonly Unit[]> = new Map(),
+): Exercise[] => {
   const out: Exercise[] = [];
+  const emit = (u: Unit) => {
+    for (const x of [u, ...(followers.get(unitKey(u)) ?? [])]) {
+      const e = exerciseFor(x, input, byId);
+      if (e) out.push(e);
+    }
+  };
   let newWords: Unit[] = [];
   let newCount = 0;
   const flush = () => {
     const cards = newWords.map((u) => byId.word.get(u.id)).filter((w) => w !== undefined);
     out.push(...cards.map(learnCard));
-    for (const u of shuffle(newWords, input.rng)) {
-      const e = exerciseFor(u, input, byId);
-      if (e) out.push(e);
-    }
+    for (const u of shuffle(newWords, input.rng)) emit(u);
     newWords = [];
   };
   for (const u of units) {
@@ -290,8 +307,7 @@ const withLearnCards = (units: Unit[], input: SessionInput, byId: Lookup): Exerc
       continue;
     }
     if (u.state === undefined && u.kind !== 'word') flush();
-    const e = exerciseFor(u, input, byId);
-    if (e) out.push(e);
+    emit(u);
   }
   flush();
   return out;
@@ -324,8 +340,104 @@ const newWordsFirst = (units: Unit[]): Unit[] => {
     .map((x) => x.u);
 };
 
-const KINDS_BY_MODE: Record<Exclude<Mode, 'learn' | 'match'>, readonly ItemKind[]> = {
-  mixed: ['word', 'grammar', 'verb'],
+/** "el libro" → "libro"; "el/la estudiante" → "estudiante" (for linking a word to a verb). */
+const bare = (es: string): string =>
+  normText(es).replace(/^(?:el\/la|el|la|los|las|un|una|unos|unas)\s+/, '');
+
+/**
+ * The verbs and grammar items related to a word (R6, Mixed): a verb whose infinitive is the word;
+ * a grammar gap whose answer is the word, or the infinitive or a form of a related verb.
+ */
+export const relatedTo = (
+  word: Word,
+  verbs: readonly Verb[],
+  grammar: readonly Grammar[],
+): { verbs: Verb[]; grammar: Grammar[] } => {
+  const base = bare(word.es);
+  const vs = verbs.filter((v) => normText(v.infinitive) === base);
+  const answers = new Set([base, normText(word.es)]);
+  for (const v of vs) for (const f of [v.infinitive, ...v.forms]) answers.add(normText(f));
+  return { verbs: vs, grammar: grammar.filter((g) => answers.has(normText(g.answer))) };
+};
+
+/** Words take at most this share of a Mixed session when grammar or verb tasks exist. */
+export const MIXED_WORD_SHARE = 2 / 3;
+/** At most this many related tasks follow a word. */
+export const RELATED_PER_WORD = 2;
+
+/**
+ * Mixed (R6): words first among new items, each followed by its related verb and grammar tasks,
+ * and room kept for grammar and verbs; learn cards and match rounds as before.
+ */
+const mixedSession = (input: SessionInput): Session => {
+  const verbs = uniqueById([...input.verbs, ...(input.related?.verbs ?? [])]);
+  const grammar = uniqueById([...input.grammar, ...(input.related?.grammar ?? [])]);
+  const all = { ...input, verbs, grammar };
+  const byId = lookup(all);
+  const every = unitsOf(all, ['word', 'grammar', 'verb'], true);
+  const { practice, units } = pickUnits(input, unitsOf(input, ['word', 'grammar', 'verb'], true));
+  // Related candidates are taken in priority order (most urgent first).
+  const rank = new Map<string, number>();
+  shuffle(every, input.rng)
+    .sort((a, b) => compareByPriority(a.state, b.state, input.today))
+    .forEach((u, i) => rank.set(unitKey(u), i));
+  const used = new Set<string>();
+  const ordered = newWordsFirst(units);
+  const hasOthers = ordered.some((u) => u.kind !== 'word');
+  const wordBudget = hasOthers ? Math.ceil(input.size * MIXED_WORD_SHARE) : input.size;
+  const out: Unit[] = [];
+  const followers = new Map<string, Unit[]>();
+  let wordSlots = 0;
+  const take = (u: Unit) => {
+    used.add(unitKey(u));
+    out.push(u);
+    if (u.kind === 'word') wordSlots += u.state === undefined ? 2 : 1;
+  };
+  const relatedOf = (u: Unit): Unit[] => {
+    const w = u.direction === 'es-ru' ? byId.word.get(u.id) : undefined;
+    if (!w) return [];
+    const rel = relatedTo(w, verbs, grammar);
+    const candidates = every
+      .filter(
+        (c) =>
+          !used.has(unitKey(c)) &&
+          ((c.kind === 'verb' && rel.verbs.some((v) => v.id === c.id)) ||
+            (c.kind === 'grammar' && rel.grammar.some((g) => g.id === c.id))),
+      )
+      .sort((a, b) => (rank.get(unitKey(a)) ?? 0) - (rank.get(unitKey(b)) ?? 0));
+    const due = candidates.filter((c) => isDue(c.state, input.today));
+    // One verb form and one grammar gap when due; otherwise one related task as practice.
+    const pick = [due.find((c) => c.kind === 'verb'), due.find((c) => c.kind === 'grammar')].filter(
+      (c) => c !== undefined,
+    );
+    const chosen = (pick.length > 0 ? pick : candidates.slice(0, 1)).slice(0, RELATED_PER_WORD);
+    for (const c of chosen) used.add(unitKey(c));
+    return chosen;
+  };
+  const words = ordered.filter((u) => u.kind === 'word');
+  // Words up to their share (the last may overshoot; the session is cut below), each with its
+  // related tasks; then grammar and verbs; then more words if room is left.
+  for (const u of words) {
+    if (wordSlots >= wordBudget) break;
+    take(u);
+    followers.set(unitKey(u), relatedOf(u));
+  }
+  for (const u of ordered) if (u.kind !== 'word' && !used.has(unitKey(u))) take(u);
+  for (const u of words)
+    if (!used.has(unitKey(u))) {
+      take(u);
+      followers.set(unitKey(u), relatedOf(u));
+    }
+  const exercises = withMatchRounds(withLearnCards(out, all, byId, followers), input);
+  return { practice, exercises: exercises.slice(0, input.size) };
+};
+
+const unitKey = (u: Unit) => `${u.kind}:${String(u.id)}:${u.direction}`;
+const uniqueById = <T extends { id: number }>(xs: T[]): T[] => [
+  ...new Map(xs.map((x) => [x.id, x])).values(),
+];
+
+const KINDS_BY_MODE: Record<Exclude<Mode, 'learn' | 'match' | 'mixed'>, readonly ItemKind[]> = {
   test: ['word'],
   grammar: ['grammar'],
   verbs: ['verb'],
@@ -361,10 +473,8 @@ export const buildSession = (input: SessionInput): Session => {
     }
     return { practice, exercises: rounds };
   }
-  const mixed = input.mode === 'mixed';
-  const { practice, units } = pickUnits(input, unitsOf(input, KINDS_BY_MODE[input.mode], mixed));
-  const exercises = mixed
-    ? withMatchRounds(withLearnCards(newWordsFirst(units), input, byId), input)
-    : units.map((u) => exerciseFor(u, input, byId)).filter((e) => e !== undefined);
+  if (input.mode === 'mixed') return mixedSession(input);
+  const { practice, units } = pickUnits(input, unitsOf(input, KINDS_BY_MODE[input.mode], false));
+  const exercises = units.map((u) => exerciseFor(u, input, byId)).filter((e) => e !== undefined);
   return { practice, exercises: exercises.slice(0, input.size) };
 };

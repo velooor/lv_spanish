@@ -29,7 +29,7 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
 
 - **R5. Start.** Opening the app goes straight to training. On the very first open it shows word cards from the first topic. The learner picks the topics to train: one, several or all; the choice is remembered on the device.
 - **R6. Modes.**
-  - **Mixed** (default): new words are first shown as a learn card, then tested; due words are tested; items mix modes below.
+  - **Mixed** (default): new words are first shown as a learn card, then tested; due words are tested; items mix modes below. A word that is a verb, or that a grammar task uses, brings those tasks right after it (its conjugation, the gaps it fills), and grammar and verbs always get room in the session (user, 2026-12-15).
   - **Learn**: cards with the Spanish word; tap to flip to the Russian translation and note.
   - **Test**: a word and 4 options, exactly one correct; both directions (ES → RU and RU → ES).
   - **Match**: 5 pairs on two columns, tap a word then its translation; built from the word bank of the chosen topics; both directions.
