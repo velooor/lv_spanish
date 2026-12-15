@@ -62,6 +62,8 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
             <span className="gap">…</span>
             {e.after}
           </p>
+          {/* The sentence's translation shows from the start (user, 2026-12-15). */}
+          {e.hint && <p className="note gap-translation">{e.hint}</p>}
           <Options
             options={e.options}
             answer={e.answer}
@@ -71,7 +73,6 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
             after={
               <>
                 <Speak text={`${e.before}${e.answer}${e.after}`} />
-                {e.hint && <p className="note">{e.hint}</p>}
                 {e.explanation && <p>{e.explanation}</p>}
               </>
             }

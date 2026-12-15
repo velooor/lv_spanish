@@ -44,7 +44,11 @@ describe('ExerciseView', () => {
       hint: 'Я студент.',
       explanation: 'ser — профессия',
     });
+    // The translation shows before answering, once (user, 2026-12-15); the explanation only after.
+    expect(screen.getByText('Я студент.')).toHaveClass('note');
+    expect(screen.queryByText('ser — профессия')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'estoy' }));
+    expect(screen.getAllByText('Я студент.')).toHaveLength(1);
     expect(onAnswers).toHaveBeenCalledWith([
       { kind: 'grammar', itemId: 3, direction: 'gap', correct: false },
     ]);
