@@ -1,5 +1,6 @@
 /** Materials (R1–R4; admins only, R19): topics, import, prompts and a manual word, sharing one topic list. */
 import { useApi } from '../api.ts';
+import { useNoNetwork } from '../offline/OfflineViews.tsx';
 import { useAsync } from '../useAsync.ts';
 import { AddWord } from './AddWord.tsx';
 import { AdminsPanel } from './AdminsPanel.tsx';
@@ -10,7 +11,15 @@ import { WordsPanel } from './WordsPanel.tsx';
 
 export const Admin = () => {
   const api = useApi();
+  const noNetwork = useNoNetwork();
   const { data: topics, error, reload } = useAsync(() => api.topics(), []);
+  if (noNetwork)
+    return (
+      <>
+        <h1>Материалы</h1>
+        <p className="muted">Нужно подключение к интернету: материалы меняются на сервере.</p>
+      </>
+    );
   if (error) return <p className="error">Не удалось загрузить темы: {error}</p>;
   if (!topics) return <p className="muted">Загрузка…</p>;
   return (

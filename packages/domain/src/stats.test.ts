@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { progressKey } from './model.ts';
-import { computeStats } from './stats.ts';
+import { computeStats, statItemsOf, statsReport } from './stats.ts';
 import type { ReviewState } from './srs.ts';
 import { TODAY } from './testing.ts';
 
@@ -51,5 +51,53 @@ describe('computeStats', () => {
     });
     expect(byTopic.get(null)).toMatchObject({ total: 1, new: 1 });
     expect(total).toEqual({ total: 5, new: 2, learning: 2, known: 1, due: 1, struggling: 1 });
+  });
+});
+
+describe('statsReport (R8, R20: one rule for the Worker and the offline app)', () => {
+  const bank = {
+    words: [
+      { id: 1, topicId: 1 },
+      { id: 2, topicId: null },
+    ],
+    grammar: [{ id: 1, topicId: 2 }],
+    verbs: [],
+  };
+
+  it('lists topics in order, "Без темы" last, with the day and the accuracy', () => {
+    const r = statsReport({
+      topics: [
+        { id: 1, title: 'A' },
+        { id: 2, title: 'B' },
+        { id: 3, title: 'C' },
+      ],
+      items: statItemsOf(bank),
+      progress: new Map(),
+      today: TODAY,
+      day: { answers: 2, correct: 1 },
+      all: { answers: 4, correct: 3 },
+    });
+    expect(r.topics.map((t) => [t.title, t.total])).toEqual([
+      ['A', 1],
+      ['B', 1],
+      ['C', 0],
+      ['Без темы', 1],
+    ]);
+    expect(r.total.new).toBe(3);
+    expect(r.today).toEqual({ answers: 2, correct: 1 });
+    expect(r.accuracy).toBe(0.75);
+  });
+
+  it('has no accuracy before the first answer and no "Без темы" without such items', () => {
+    const r = statsReport({
+      topics: [{ id: 1, title: 'A' }],
+      items: statItemsOf({ ...bank, words: [bank.words[0]!], grammar: [] }),
+      progress: new Map(),
+      today: TODAY,
+      day: { answers: 0, correct: 0 },
+      all: { answers: 0, correct: 0 },
+    });
+    expect(r.accuracy).toBeNull();
+    expect(r.topics).toHaveLength(1);
   });
 });

@@ -43,7 +43,7 @@ import {
 import { addAdmin, isAdmin, listAdmins, removeAdmin, requireAdmin } from './admins.ts';
 import { type D1Like, q } from './db.ts';
 import { HttpError } from './errors.ts';
-import { createSession, getStats, saveAnswers } from './training.ts';
+import { createSession, getStats, getSync, saveAnswers } from './training.ts';
 
 export interface Env {
   DB: D1Like;
@@ -250,9 +250,22 @@ const trainingRoutes = (app: App, rng: Rng): void => {
     ),
   );
   app.post('/answers', async (c) => {
-    const { today, answers } = parse(answersBodySchema, await body(c.req.raw));
-    await saveAnswers(q(c.env.DB), c.var.user.id, today, answers);
-    return c.json({ ok: true });
+    const { today, answers, id } = parse(answersBodySchema, await body(c.req.raw));
+    const { duplicate } = await saveAnswers(q(c.env.DB), c.var.user.id, today, answers, id);
+    return c.json(duplicate ? { ok: true, duplicate } : { ok: true });
+  });
+  // R20: the Android app's offline copy, only the parts whose version changed.
+  app.get('/sync', async (c) => {
+    const version = (name: string) => {
+      const v = c.req.query(name);
+      return v === undefined || v === '' ? null : parse(z.coerce.number().int().min(0), v);
+    };
+    return c.json(
+      await getSync(q(c.env.DB), c.var.user.id, {
+        materials: version('materials'),
+        progress: version('progress'),
+      }),
+    );
   });
   app.get('/stats', async (c) =>
     c.json(await getStats(q(c.env.DB), c.var.user.id, parse(daySchema, c.req.query('today')))),

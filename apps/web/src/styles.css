@@ -126,6 +126,21 @@ a {
   padding: 0.9rem 1rem 0.25rem;
   padding-top: max(0.9rem, env(safe-area-inset-top));
 }
+/* R20: the Android app's offline state, quiet, under the title. */
+.offline-badge {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.offline-pill {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
 .brand {
   display: flex;
   align-items: center;

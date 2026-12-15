@@ -7,6 +7,7 @@ import { useKeys } from './keys.ts';
 import { usePlatform } from './platform.ts';
 import { useSwipe } from './swipe.ts';
 import { Nav } from './Nav.tsx';
+import { OfflineBadge } from './offline/OfflineViews.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { Stats } from './screens/Stats.tsx';
@@ -73,6 +74,7 @@ export const App = () => {
         </header>
         {signedIn ? (
           <>
+            <OfflineBadge />
             <main className="screen" key={screen}>
               {shown === 'train' && <Train admin={admin} />}
               {shown === 'stats' && <Stats />}
