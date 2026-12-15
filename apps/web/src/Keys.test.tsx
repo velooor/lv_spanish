@@ -159,7 +159,8 @@ describe('keyboard (R15)', () => {
     press('Digit2', '2', sheet);
     press('Enter', 'Enter', sheet);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Saludos, Familia|Все темы/ })).toBeInTheDocument();
+    // All topics by default; digit 2 took Familia out.
+    expect(screen.getByRole('button', { name: /^Saludos ▾/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Клавиши')).toHaveTextContent('1–4ответ');
   });
 

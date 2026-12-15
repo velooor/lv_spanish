@@ -14,9 +14,9 @@ import { useLanguage } from '../instance.ts';
 
 /** Stored topics that still exist; on the very first open, the first topic (R5). */
 export const chosenTopics = (stored: number[] | null, topics: Topic[]): number[] => {
+  // Until the learner picks, every topic is trained (user, 2026-12-15).
   const alive = (stored ?? []).filter((id) => topics.some((t) => t.id === id));
-  const first = topics[0];
-  return alive.length > 0 ? alive : first ? [first.id] : [];
+  return alive.length > 0 ? alive : topics.map((t) => t.id);
 };
 
 export const Train = () => {
