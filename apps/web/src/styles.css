@@ -131,7 +131,7 @@ a {
   align-items: center;
   gap: 0.7rem;
   /* Big, as the page's name (user, 2026-12-14: "title bigger"). */
-  font: 800 clamp(1.6rem, 6.5vw, 2.2rem) var(--font-display);
+  font: 800 min(clamp(1.6rem, 6.5vw, 2.2rem), 9vw) var(--font-display);
   line-height: 1.1;
   font-stretch: 85%;
   letter-spacing: 0.01em;
@@ -158,7 +158,9 @@ a {
   left: 50%;
   bottom: max(0.75rem, env(safe-area-inset-bottom));
   z-index: 10;
-  display: flex;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   padding: 0.3rem;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -168,6 +170,9 @@ a {
     var(--highlight),
     0 10px 40px rgb(0 0 0 / 0.45);
   transform: translateX(-50%);
+  /* Never wider than the screen, even with the phone's text or display size turned up (user,
+     2026-12-15: a parent's phone with a big scale); the tabs share the width. */
+  width: min(23rem, calc(100vw - 1rem));
 }
 .nav-glide {
   position: absolute;
@@ -189,28 +194,29 @@ a {
   flex-direction: column;
   align-items: center;
   gap: 0.05rem;
-  min-width: 4.6rem;
-  padding: 0.4rem 0.7rem;
+  min-width: 0;
+  padding: 0.4rem min(0.7rem, 1vw);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.75rem;
+  /* Grows with the phone's text size, up to what four labels fit on the screen. */
+  font-size: min(0.75rem, 3.3vw);
   font-weight: 500;
   text-decoration: none;
   transition: color 0.2s;
+}
+.tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tab:hover,
 .tab[aria-current='page'] {
   color: var(--text);
 }
 .tab-icon {
-  font-size: 1.1rem;
+  font-size: min(1.1rem, 6vw);
   line-height: 1.3;
-}
-@media (max-width: 380px) {
-  .tab {
-    min-width: 4.1rem;
-    padding-inline: 0.45rem;
-  }
 }
 
 /* ---- controls ---- */
@@ -276,6 +282,14 @@ a {
 }
 .row.end {
   justify-content: flex-end;
+}
+/* A growing button in a row never shrinks below its text: with big text it takes a line of its own
+   (user, 2026-12-15: a phone with a big text scale), and its text and key wrap inside it. */
+.row > .btn.grow {
+  flex: 1 1 auto;
+  min-width: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .pills {
@@ -546,14 +560,16 @@ a {
 /* The Spanish word: the bold element of the app. */
 .word {
   margin: 0.15rem 0 1.3rem;
-  font: 700 clamp(2.6rem, 13vw, 4.2rem) / 1 var(--font-display);
+  /* The vw cap keeps a long word on one line when the phone's text size is turned up. */
+  font: 700 min(clamp(2.6rem, 13vw, 4.2rem), 10.5vw) / 1 var(--font-display);
   font-stretch: 85%;
   letter-spacing: -0.015em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
   text-shadow: 0 0 34px color-mix(in srgb, var(--state) 30%, transparent);
 }
 .word.ru {
-  font: 600 clamp(1.8rem, 8vw, 2.6rem) / 1.1 var(--font-body);
+  font: 600 min(clamp(1.8rem, 8vw, 2.6rem), 8vw) / 1.1 var(--font-body);
   letter-spacing: -0.01em;
 }
 .sentence {
@@ -722,7 +738,7 @@ a {
 }
 .sign-in h1 {
   margin: 0 0 0.6rem;
-  font: 800 clamp(2rem, 8vw, 2.6rem) / 1.05 var(--font-display);
+  font: 800 min(clamp(2rem, 8vw, 2.6rem), 10vw) / 1.05 var(--font-display);
 }
 .sign-in p {
   max-width: 30rem;
@@ -814,7 +830,7 @@ a {
   --state: var(--good);
 }
 .hero-number {
-  font: 700 clamp(5rem, 28vw, 7.5rem) / 0.9 var(--font-display);
+  font: 700 min(clamp(5rem, 28vw, 7.5rem), 28vw) / 0.9 var(--font-display);
   font-stretch: 80%;
   font-variant-numeric: tabular-nums;
   color: var(--good);
@@ -859,7 +875,8 @@ a {
 }
 .facts {
   display: flex;
-  gap: 2rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
   margin: 0 0 1.5rem;
   padding: 0 0.25rem;
 }

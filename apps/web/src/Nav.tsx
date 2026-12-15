@@ -37,7 +37,7 @@ export const Nav = ({ items, current }: { items: readonly Item[]; current: strin
           <span className="tab-icon" aria-hidden="true">
             {s.icon}
           </span>
-          {s.label}
+          <span className="tab-label">{s.label}</span>
         </a>
       ))}
     </nav>

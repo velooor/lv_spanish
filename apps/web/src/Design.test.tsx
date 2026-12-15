@@ -105,7 +105,44 @@ describe('background (DESIGN.md, user 2026-12-14)', () => {
 
   it('shows the title big (user, 2026-12-14)', () => {
     const brand = (/\.brand \{[^}]*\}/.exec(css)?.[0] ?? '').replace(/\s+/g, ' ');
-    expect(brand).toContain('font: 800 clamp(1.6rem, 6.5vw, 2.2rem) var(--font-display)');
+    expect(brand).toContain('font: 800 min(clamp(1.6rem, 6.5vw, 2.2rem), 9vw) var(--font-display)');
+  });
+
+  it('fits the screen when the phone has a big text or display size (user, 2026-12-15)', () => {
+    const rule = (sel: string) =>
+      (
+        new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\>]/g, '\\$&')} \\{[^}]*\\}`).exec(
+          css,
+        )?.[0] ?? ''
+      ).replace(/\s+/g, ' ');
+    // The menu: never wider than the screen; its tabs share the width in equal columns.
+    expect(rule('.nav')).toContain('width: min(23rem, calc(100vw - 1rem))');
+    expect(rule('.nav')).toContain('grid-auto-columns: minmax(0, 1fr)');
+    // Labels grow with the text size up to what four of them fit; "…" only as a last resort.
+    expect(rule('.tab')).toContain('font-size: min(0.75rem, 3.3vw)');
+    expect(rule('.tab-label')).toContain('text-overflow: ellipsis');
+    // Big text is capped by the screen width.
+    for (const sel of ['.word', '.sign-in h1', '.hero-number'])
+      expect(rule(sel)).toMatch(/font: \d+ min\(/);
+    // A growing button takes a line of its own instead of squeezing under its text.
+    expect(rule('.row > .btn.grow')).toContain('min-width: auto');
+    // Figures wrap.
+    expect(rule('.facts')).toContain('flex-wrap: wrap');
+  });
+
+  it('labels every menu tab in its own element (for the ellipsis)', () => {
+    const { container } = render(
+      <Nav
+        items={[
+          { id: 'train', label: 'Учить', icon: '✦' },
+          { id: 'settings', label: 'Настройки', icon: '⚙' },
+        ]}
+        current="train"
+      />,
+    );
+    expect(container.querySelectorAll('.tab .tab-label')).toHaveLength(
+      container.querySelectorAll('.tab').length,
+    );
   });
 
   it('layers a dark filter over the EU star ring and the Spanish flag', () => {
