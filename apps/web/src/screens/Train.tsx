@@ -1,6 +1,6 @@
 /** Training (R5, R6): topic chip, mode pills, one exercise at a time, then a summary. */
 import { type Answer, type Mode, MODES, type Session } from '@lvs/domain';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { isGo, useKeys } from '../keys.ts';
 import { type Topic, useApi } from '../api.ts';
 import { ExerciseView } from '../exercises/ExerciseView.tsx';
@@ -9,6 +9,8 @@ import { useToast } from '../toast.tsx';
 import { useAsync } from '../useAsync.ts';
 import { MODE_LABELS, readMode, readTopics, saveMode, saveTopics } from './prefs.ts';
 import { type Mark, Runway } from './Runway.tsx';
+import { resumeAt, useRuns } from './run.ts';
+import { useOffline } from '../offline/offline.ts';
 import { TopicPicker } from './TopicPicker.tsx';
 import { useLanguage } from '../instance.ts';
 
@@ -115,6 +117,7 @@ export const Train = ({ admin = false }: { admin?: boolean }) => {
 
 /** Each round is its own component, so its position and score start fresh on remount. */
 const SessionView = ({ topics, mode }: { topics: number[]; mode: Mode }) => {
+  const runs = useRuns();
   const [round, setRound] = useState(0);
   return (
     <RoundView
@@ -122,6 +125,7 @@ const SessionView = ({ topics, mode }: { topics: number[]; mode: Mode }) => {
       topics={topics}
       mode={mode}
       onAgain={() => {
+        runs.set(null);
         setRound((r) => r + 1);
       }}
     />
@@ -138,13 +142,24 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
   const api = useApi();
   const platform = usePlatform();
   const toast = useToast();
+  const runs = useRuns();
+  const key = `${topics.join(',')}|${mode}|${platform.today()}`;
+  // A session left for another screen resumes where it was (user, 2026-12-15).
+  const [kept] = useState(() => {
+    const run = runs.get();
+    return run?.key === key ? run : null;
+  });
   const { data: session, error } = useAsync<Session>(
-    () => api.session(topics, mode, platform.today()),
+    () => (kept ? Promise.resolve(kept.session) : api.session(topics, mode, platform.today())),
     [],
   );
-  const [index, setIndex] = useState(0);
-  const [score, setScore] = useState({ right: 0, total: 0 });
-  const [marks, setMarks] = useState<(Mark | undefined)[]>([]);
+  const [index, setIndex] = useState(kept ? resumeAt(kept) : 0);
+  const [answered, setAnswered] = useState<number | null>(null);
+  const [score, setScore] = useState(kept?.score ?? { right: 0, total: 0 });
+  const [marks, setMarks] = useState<(Mark | undefined)[]>(kept?.marks ?? []);
+  useEffect(() => {
+    if (session) runs.set({ key, session, index, answered, score, marks });
+  }, [runs, key, session, index, answered, score, marks]);
   const mark = (i: number, m: Mark, keep = false) => {
     setMarks((all) => {
       if (keep && all[i]) return all;
@@ -156,6 +171,7 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
 
   const onAnswers = useCallback(
     (answers: Answer[]) => {
+      setAnswered(index);
       mark(index, answers.every((a) => a.correct) ? 'ok' : 'bad');
       setScore((s) => ({
         right: s.right + answers.filter((a) => a.correct).length,
@@ -232,6 +248,11 @@ const Summary = ({
   onAgain: () => void;
 }) => {
   const language = useLanguage();
+  // The Android app sends the session's answers at its end (R20).
+  const offline = useOffline()?.offline;
+  useEffect(() => {
+    void offline?.sync();
+  }, [offline]);
   // Keyboard (R15): Enter starts another session.
   useKeys((e) => {
     if (isGo(e, 'Enter')) {

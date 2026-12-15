@@ -101,6 +101,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Menu highlight off its tab after switching (user's screenshot, 2026-12-15): measured again when tabs resize or the admin tab arrives [DESIGN] — 2026-12-15; reproduced with a slow `/me` in a browser (highlight x 254 w 119 vs tab x 284 w 89), fixed to match
 - [x] Android: swipe sideways to switch screens (user, 2026-12-15) [R0 deviation, DESIGN] — 2026-12-15; unit tests for the gesture and the APK-only switching
 - [x] Offline study in the Android app with smart sync; no answer lost, the server's statistics updated on reconnecting (user, 2026-12-15) [R20] — 2026-12-15; domain, API and web tests, and a browser run as the Android app (offline: 2 answers queued and counted; online: the server got both, the outbox emptied)
+- [x] Fewer sync requests and the session survives switching screens (user, 2026-12-15) [R5, R20] — 2026-12-15; answers sent after a 5 s pause, on leaving Учить and at session end, joined into one request; no progress download after a confirmed send; browser run as the APK: 4 answers → 1 send + 1 check of 133 bytes
 
 ## Backlog
 
