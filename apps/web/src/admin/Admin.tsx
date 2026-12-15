@@ -1,7 +1,8 @@
-/** Materials (R1–R4): topics, import, prompts and a manual word, sharing one topic list. */
+/** Materials (R1–R4; admins only, R19): topics, import, prompts and a manual word, sharing one topic list. */
 import { useApi } from '../api.ts';
 import { useAsync } from '../useAsync.ts';
 import { AddWord } from './AddWord.tsx';
+import { AdminsPanel } from './AdminsPanel.tsx';
 import { ImportPanel } from './ImportPanel.tsx';
 import { PromptsPanel } from './PromptsPanel.tsx';
 import { TopicsPanel } from './TopicsPanel.tsx';
@@ -20,6 +21,7 @@ export const Admin = () => {
       <PromptsPanel />
       <AddWord topics={topics} onSaved={reload} />
       <WordsPanel topics={topics} onChange={reload} />
+      <AdminsPanel />
     </>
   );
 };

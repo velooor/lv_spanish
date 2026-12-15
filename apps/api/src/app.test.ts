@@ -23,7 +23,7 @@ const call = async <T = unknown>(method: string, path: string, json?: unknown, t
           body: JSON.stringify(json),
           headers: { ...headers, 'content-type': 'application/json' },
         },
-    { DB, DEV_LOGIN: '1' },
+    { DB, DEV_LOGIN: '1', OWNER_EMAIL: 'learner@example.test' },
   );
   return { status: res.status, body: (await res.json()) as T };
 };
@@ -78,7 +78,7 @@ describe('topics (R1)', () => {
     const notJson = await app.request(
       '/api/topics',
       { method: 'POST', body: '{', headers: { authorization: `Bearer ${TOKEN}` } },
-      { DB },
+      { DB, OWNER_EMAIL: 'learner@example.test' },
     );
     expect(notJson.status).toBe(400);
     expect((await call('GET', '/nope')).status).toBe(404);

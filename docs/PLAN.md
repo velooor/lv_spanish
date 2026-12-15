@@ -96,6 +96,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] #13 and #14 reached main through one PR (they had merged into their stack branches); the merge guard now blocks PRs with a base other than main [WORKFLOW §9] — 2026-12-15
 - [x] Sessions over a big bank no longer hit the Worker's CPU limit (HTTP 503 on the Polish app with all topics): build only what the session needs, sampled distractors, indexed related tasks, each table read once [R5, R6] — 2026-12-15; Mixed with 20 topics 400 → 2 ms in the domain, 0.45 → 0.04 s on the local Worker
 - [x] Big text or display size on the phone (user, 2026-12-15: a parent's phone): the menu stays on the screen with all labels, big words and numbers fit, buttons wrap instead of overlapping [R0, DESIGN] — 2026-12-15; checked at 320 px × 200 % text, 320 × 160, 360 × 130, 390 × 100 and desktop
+- [x] Admins for the materials (user, 2026-12-15): only admins see and change «Материалы»; the owner always, others added and removed by email on that page [R19] — 2026-12-15; API, web and e2e tests
 
 ## Backlog
 

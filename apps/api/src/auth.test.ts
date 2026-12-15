@@ -203,9 +203,75 @@ describe('accounts in the app', () => {
       token: ownerToken,
     });
     expect(owner.body.total.known).toBe(1);
-    // Materials: Ben sees and adds to the same bank.
-    await req('/words', { token: b.token, json: { es: 'adiós', ru: 'пока' } });
-    expect((await req<unknown[]>('/words', { token: ownerToken })).body).toHaveLength(2);
+    // Materials: Ben trains on the same topics; only admins change them (R19).
+    expect((await req<unknown[]>('/topics', { token: b.token })).body).toHaveLength(1);
+  });
+
+  describe('admins (R19, user 2026-12-15)', () => {
+    const word = { es: 'adiós', ru: 'пока' };
+
+    it('lets only the owner and listed admins change the materials', async () => {
+      const owner = (await google('ana')).token;
+      const ben = (await google('ben')).token;
+      expect((await req<{ admin: boolean }>('/me', { token: owner })).body.admin).toBe(true);
+      expect((await req<{ admin: boolean }>('/me', { token: ben })).body.admin).toBe(false);
+      // A learner keeps training (topics, sessions, answers) but cannot touch the materials.
+      expect((await req('/topics', { token: ben })).status).toBe(200);
+      expect(
+        (await req('/session?topics=1&mode=mixed&today=2026-12-15', { token: ben })).status,
+      ).toBe(200);
+      for (const [path, init] of [
+        ['/words', { json: word }],
+        ['/words', {}],
+        ['/topics', { json: { title: 'X' } }],
+        ['/topics/1', { method: 'DELETE' }],
+        ['/import/words', { json: { topicId: 1, items: [word] } }],
+        ['/prompts', {}],
+        ['/schemas', {}],
+        ['/admins', {}],
+        ['/admins', { json: { email: 'ben@example.test' } }],
+      ] as const)
+        expect((await req(path, { ...init, token: ben })).status, path).toBe(403);
+
+      // The owner makes Ben an admin by email (any case); then he may.
+      const added = await req<{ owner: string; emails: string[] }>('/admins', {
+        token: owner,
+        json: { email: 'Ben@Example.test' },
+      });
+      expect(added.body).toEqual({ owner: 'ana@example.test', emails: ['ben@example.test'] });
+      expect((await req<{ admin: boolean }>('/me', { token: ben })).body.admin).toBe(true);
+      expect((await req('/words', { token: ben, json: word })).status).toBe(201);
+
+      // Removed again: refused again.
+      const left = await req<{ emails: string[] }>('/admins/ben%40example.test', {
+        token: owner,
+        method: 'DELETE',
+      });
+      expect(left.body.emails).toEqual([]);
+      expect((await req('/words', { token: ben })).status).toBe(403);
+    });
+
+    it('keeps the owner an admin and lists them apart', async () => {
+      const owner = (await google('ana')).token;
+      // Adding the owner stores nothing; removing the owner is refused.
+      const r = await req<{ emails: string[] }>('/admins', {
+        token: owner,
+        json: { email: 'ANA@example.test' },
+      });
+      expect(r.body.emails).toEqual([]);
+      const del = await req('/admins/ana%40example.test', { token: owner, method: 'DELETE' });
+      expect(del.status).toBe(400);
+      expect((await req('/admins', { token: owner, json: { email: 'not an email' } })).status).toBe(
+        400,
+      );
+    });
+
+    it('has no owner admin without the secret: only listed emails', async () => {
+      const ana = (await google('ana')).token;
+      expect(
+        (await req<{ admin: boolean }>('/me', { token: ana }, env({ OWNER_EMAIL: '' }))).body.admin,
+      ).toBe(false);
+    });
   });
 
   it('does not give the owner account to another email', async () => {

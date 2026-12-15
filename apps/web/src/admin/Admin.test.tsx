@@ -53,7 +53,9 @@ describe('Admin — topics (R1)', () => {
       fakeApi({ createTopic: vi.fn(() => Promise.reject(new Error('Invalid request'))) }),
     );
     const p = await panel('Темы');
-    fireEvent.change(p.getByPlaceholderText(/Новая тема/), { target: { value: 'x' } });
+    fireEvent.change(p.getByPlaceholderText(/Новая тема/), {
+      target: { value: 'ben@example.test' },
+    });
     fireEvent.click(p.getByRole('button', { name: 'Добавить тему' }));
     expect(await screen.findByRole('status')).toHaveClass('bad');
   });
@@ -238,6 +240,10 @@ describe('Admin — words of a topic', () => {
     expect(p.queryByRole('button', { name: 'Отмена' })).not.toBeInTheDocument();
 
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    // The save above may still hold the panel busy (buttons disabled) on a loaded machine.
+    await waitFor(() => {
+      expect(p.getAllByRole('button', { name: 'Удалить' })[0]).toBeEnabled();
+    });
     fireEvent.click(p.getAllByRole('button', { name: 'Удалить' })[0]!);
     await waitFor(() => {
       expect(api.deleteWord).toHaveBeenCalledWith(1);
@@ -257,5 +263,46 @@ describe('Admin — words of a topic', () => {
   it('reports a list that failed to load', async () => {
     renderWith(<Admin />, fakeApi({ words: vi.fn(() => Promise.reject(new Error('gone'))) }));
     expect(await (await panel('Слова')).findByText(/gone/)).toBeInTheDocument();
+  });
+});
+
+describe('Admin — admins (R19, user 2026-12-15)', () => {
+  it('lists the owner, adds and removes admins by email', async () => {
+    const { api } = renderWith(<Admin />);
+    const p = await panel('Администраторы');
+    expect(await p.findByText('ana@example.test')).toBeInTheDocument();
+    expect(p.getByText('владелец')).toBeInTheDocument();
+    expect(p.queryByRole('button', { name: /Убрать администратора ana/ })).not.toBeInTheDocument();
+
+    fireEvent.change(p.getByLabelText('Email нового администратора'), {
+      target: { value: ' Ben@Example.test ' },
+    });
+    fireEvent.click(p.getByRole('button', { name: 'Добавить' }));
+    await waitFor(() => {
+      expect(api.addAdmin).toHaveBeenCalledWith('Ben@Example.test');
+    });
+    expect(await p.findByText('ben@example.test')).toBeInTheDocument();
+    expect(p.getByLabelText('Email нового администратора')).toHaveValue('');
+
+    fireEvent.click(p.getByRole('button', { name: 'Убрать администратора ben@example.test' }));
+    await waitFor(() => {
+      expect(api.removeAdmin).toHaveBeenCalledWith('ben@example.test');
+    });
+    await waitFor(() => {
+      expect(p.queryByText('ben@example.test')).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows a refused change as a red toast', async () => {
+    renderWith(
+      <Admin />,
+      fakeApi({ addAdmin: vi.fn(() => Promise.reject(new ApiError('Invalid request', 400))) }),
+    );
+    const p = await panel('Администраторы');
+    fireEvent.change(p.getByLabelText('Email нового администратора'), {
+      target: { value: 'ben@example.test' },
+    });
+    fireEvent.click(p.getByRole('button', { name: 'Добавить' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Invalid request');
   });
 });

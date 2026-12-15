@@ -19,7 +19,7 @@ export const chosenTopics = (stored: number[] | null, topics: Topic[]): number[]
   return alive.length > 0 ? alive : topics.map((t) => t.id);
 };
 
-export const Train = () => {
+export const Train = ({ admin = false }: { admin?: boolean }) => {
   const language = useLanguage();
   const api = useApi();
   const platform = usePlatform();
@@ -48,10 +48,16 @@ export const Train = () => {
     return (
       <div className="card done-card">
         <h1 lang={language.code}>{language.phrases.hello}</h1>
-        <p>Пока нет ни одной темы. Добавьте первую тему и слова в разделе «Материалы».</p>
-        <a className="btn" href="#/admin">
-          Открыть материалы
-        </a>
+        {admin ? (
+          <>
+            <p>Пока нет ни одной темы. Добавьте первую тему и слова в разделе «Материалы».</p>
+            <a className="btn" href="#/admin">
+              Открыть материалы
+            </a>
+          </>
+        ) : (
+          <p>Пока нет ни одной темы. Их добавляет администратор.</p>
+        )}
       </div>
     );
   const ids = chosenTopics(selected, topics);
