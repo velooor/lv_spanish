@@ -63,6 +63,7 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Web UI
 
+- **The menu highlight sits off its tab, sometimes past the nav's edge, so the menu looks broken (web and APK).** · The highlight was measured only when the screen changed; the tabs then changed size (the admin's «Материалы» tab arrives with `/me`, R19, and the web font loads late). · `Nav.tsx` measures again on a `ResizeObserver` over the tabs and when their number changes; `Design.test.tsx` pins it. · 2026-12-15
 - **A CSS rule like `min-width: min(100%, max-content)` does nothing.** · `max-content` (and the other intrinsic keywords) are not allowed inside `min()`/`max()`/`clamp()`, so the whole declaration is invalid and ignored. · Use `min-width: auto` on a flex item (its min-content) with `flex: 1 1 auto`, plus `max-width: 100%`. · 2026-12-15
 - **Google's sign-in button sits in a white rectangle** on the dark page. · The button is an iframe whose page is light; when the embedding element's `color-scheme` (dark, from `:root`) differs, the browser paints the frame's backdrop opaque. · `color-scheme: light` on `.google-button` (`styles.css`). A headless screenshot without a real client id does not show it: test with the real id on an allowed origin. · 2026-12-15
 

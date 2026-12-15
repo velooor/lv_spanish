@@ -19,11 +19,16 @@ export const Nav = ({ items, current }: { items: readonly Item[]; current: strin
       el.style.setProperty('--glide-w', `${String(link.offsetWidth)}px`);
     };
     place();
+    // The tabs change size after a switch too: the admin tab arrives with /me (R19) and the web font
+    // loads late, so the highlight was left at the old place (user's screenshot, 2026-12-15).
     window.addEventListener('resize', place);
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    for (const tab of el.querySelectorAll('.tab')) watch?.observe(tab);
     return () => {
       window.removeEventListener('resize', place);
+      watch?.disconnect();
     };
-  }, [current]);
+  }, [current, items.length]);
   return (
     <nav ref={nav} className="nav" aria-label="Разделы">
       <span className="nav-glide" aria-hidden="true" />
