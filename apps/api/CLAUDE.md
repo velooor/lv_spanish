@@ -6,7 +6,7 @@
 
 | Path                      | Holds                                                                  |
 | ------------------------- | ---------------------------------------------------------------------- |
-| `wrangler.jsonc`          | Worker name, D1 binding `DB`, static assets from `../web/dist`         |
+| `wrangler.jsonc`          | Worker, D1 `DB`, `LANGUAGE`, assets; `env.polish` = the Polish app     |
 | `migrations/*.sql`        | D1 schema; append a new numbered file, never edit an applied one       |
 | `src/app.ts`              | Hono routes (docs/API.md), validation, error shape, CORS for Capacitor |
 | `src/auth.ts`             | Accounts (R17): Google token check, owner claim, session tokens        |

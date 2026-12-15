@@ -11,6 +11,8 @@ import {
   wordCreateSchema,
   wordUpdateSchema,
   daySchema,
+  languageFor,
+  type Language,
 } from '@lvs/domain';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -50,7 +52,11 @@ export interface Env {
   OWNER_EMAIL?: string;
   /** "1" only in local dev and e2e (.dev.vars): enables POST /api/auth/dev. Never in production. */
   DEV_LOGIN?: string;
+  /** The language this instance teaches: "es" (default) or "pl" (wrangler.jsonc vars, ADR 0003). */
+  LANGUAGE?: string;
 }
+
+const langOf = (env: Env): Language => languageFor(env.LANGUAGE);
 
 export interface AppDeps {
   rng?: Rng;
@@ -158,18 +164,23 @@ const contentRoutes = (app: App): void => {
     const kind = c.req.param('kind');
     if (!isKind(kind)) throw new HttpError(404, `Unknown kind ${kind}`);
     return c.json(
-      await importItems(q(c.env.DB), kind, parse(importBodySchema, await body(c.req.raw))),
+      await importItems(
+        q(c.env.DB),
+        kind,
+        parse(importBodySchema, await body(c.req.raw)),
+        langOf(c.env),
+      ),
     );
   });
 
-  app.get('/prompts', async (c) => c.json(await listPrompts(q(c.env.DB))));
+  app.get('/prompts', async (c) => c.json(await listPrompts(q(c.env.DB), langOf(c.env))));
   app.put('/prompts/:kind', async (c) => {
     const kind = c.req.param('kind');
     if (!isKind(kind)) throw new HttpError(404, `Unknown kind ${kind}`);
     const { text } = parse(promptPutSchema, await body(c.req.raw));
-    return c.json(await savePrompt(q(c.env.DB), kind, text));
+    return c.json(await savePrompt(q(c.env.DB), kind, text, langOf(c.env)));
   });
-  app.get('/schemas', async (c) => c.json(await listSchemas(q(c.env.DB))));
+  app.get('/schemas', async (c) => c.json(await listSchemas(q(c.env.DB), langOf(c.env))));
 };
 
 /** Sign-in with Google, sign-out, and the local-only dev sign-in (R17). */
@@ -208,6 +219,7 @@ const trainingRoutes = (app: App, rng: Rng): void => {
         parse(sessionQuerySchema, c.req.query()),
         rng,
         c.var.user.id,
+        langOf(c.env),
       ),
     ),
   );

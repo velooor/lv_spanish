@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { type Topic, useApi, type WordRow } from '../api.ts';
 import { useAsync } from '../useAsync.ts';
 import { useAction } from './useAction.ts';
+import { useLanguage } from '../instance.ts';
 
 type Scope = number | 'none';
 
@@ -53,6 +54,7 @@ interface RowProps {
 
 const WordRowView = ({ word: w, topics, onChange }: RowProps) => {
   const api = useApi();
+  const language = useLanguage();
   const { busy, run } = useAction();
   const [draft, setDraft] = useState<{
     es: string;
@@ -81,7 +83,7 @@ const WordRowView = ({ word: w, topics, onChange }: RowProps) => {
   return (
     <li className="topic-row">
       <span className="grow">
-        <span lang="es">
+        <span lang={language.code}>
           <b>{w.es}</b>
         </span>{' '}
         — {w.ru}
@@ -133,80 +135,83 @@ interface FormProps {
   onSave: (w: { es: string; ru: string; note?: string; topicId: number | null }) => void;
 }
 
-const WordForm = ({ draft, topics, busy, onDraft, onSave }: FormProps) => (
-  <form
-    className="grow"
-    onSubmit={(e) => {
-      e.preventDefault();
-      const note = draft.note.trim();
-      onSave({
-        es: draft.es.trim(),
-        ru: draft.ru.trim(),
-        topicId: draft.topicId === '' ? null : Number(draft.topicId),
-        ...(note ? { note } : {}),
-      });
-    }}
-  >
-    <label className="field">
-      По-испански
-      <input
-        value={draft.es}
-        lang="es"
-        onChange={(e) => {
-          onDraft({ ...draft, es: e.target.value });
-        }}
-      />
-    </label>
-    <label className="field">
-      Перевод
-      <input
-        value={draft.ru}
-        onChange={(e) => {
-          onDraft({ ...draft, ru: e.target.value });
-        }}
-      />
-    </label>
-    <label className="field">
-      Заметка
-      <input
-        value={draft.note}
-        onChange={(e) => {
-          onDraft({ ...draft, note: e.target.value });
-        }}
-      />
-    </label>
-    <label className="field">
-      Тема
-      <select
-        value={draft.topicId}
-        onChange={(e) => {
-          onDraft({ ...draft, topicId: e.target.value });
-        }}
-      >
-        <option value="">Только в банк слов</option>
-        {topics.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.title}
-          </option>
-        ))}
-      </select>
-    </label>
-    <div className="row end">
-      <button
-        type="button"
-        className="btn ghost small"
-        onClick={() => {
-          onDraft(null);
-        }}
-      >
-        Отмена
-      </button>
-      <button
-        className="btn small"
-        disabled={busy || draft.es.trim() === '' || draft.ru.trim() === ''}
-      >
-        Сохранить
-      </button>
-    </div>
-  </form>
-);
+const WordForm = ({ draft, topics, busy, onDraft, onSave }: FormProps) => {
+  const language = useLanguage();
+  return (
+    <form
+      className="grow"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const note = draft.note.trim();
+        onSave({
+          es: draft.es.trim(),
+          ru: draft.ru.trim(),
+          topicId: draft.topicId === '' ? null : Number(draft.topicId),
+          ...(note ? { note } : {}),
+        });
+      }}
+    >
+      <label className="field">
+        По-испански
+        <input
+          value={draft.es}
+          lang={language.code}
+          onChange={(e) => {
+            onDraft({ ...draft, es: e.target.value });
+          }}
+        />
+      </label>
+      <label className="field">
+        Перевод
+        <input
+          value={draft.ru}
+          onChange={(e) => {
+            onDraft({ ...draft, ru: e.target.value });
+          }}
+        />
+      </label>
+      <label className="field">
+        Заметка
+        <input
+          value={draft.note}
+          onChange={(e) => {
+            onDraft({ ...draft, note: e.target.value });
+          }}
+        />
+      </label>
+      <label className="field">
+        Тема
+        <select
+          value={draft.topicId}
+          onChange={(e) => {
+            onDraft({ ...draft, topicId: e.target.value });
+          }}
+        >
+          <option value="">Только в банк слов</option>
+          {topics.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="row end">
+        <button
+          type="button"
+          className="btn ghost small"
+          onClick={() => {
+            onDraft(null);
+          }}
+        >
+          Отмена
+        </button>
+        <button
+          className="btn small"
+          disabled={busy || draft.es.trim() === '' || draft.ru.trim() === ''}
+        >
+          Сохранить
+        </button>
+      </div>
+    </form>
+  );
+};

@@ -2,11 +2,13 @@
 import { useApi } from '../api.ts';
 import { useAuth } from '../auth.ts';
 import { useAsync } from '../useAsync.ts';
-import { LATEST_APK_URL, usePlatform } from '../platform.ts';
+import { useInstance } from '../instance.ts';
+import { latestApkUrl, usePlatform } from '../platform.ts';
 import { runOf, updateState } from '../version.ts';
 
 const Upgrade = () => {
   const p = usePlatform();
+  const instance = useInstance();
   // undefined while the check runs; null when GitHub could not be read.
   const { data: latest } = useAsync(() => p.latestRelease(), []);
   const state = latest === undefined ? null : updateState(p.version, latest);
@@ -26,7 +28,7 @@ const Upgrade = () => {
         type="button"
         className={`btn wide ${state === 'newer' ? '' : 'ghost'}`}
         onClick={() => {
-          p.open(LATEST_APK_URL);
+          p.open(latestApkUrl(instance.apk));
         }}
       >
         Обновить приложение

@@ -1,10 +1,14 @@
 // Cloudflare Worker: the API (/api/*) and the web build (apps/web/dist) on one origin.
 // docs/ARCHITECTURE.md; deploy runs in CI on every merge to main (docs/WORKFLOW.md §10).
+// The top level is the Spanish app; `env.polish` is the Polish one (ADR 0003): its own Worker and
+// D1, the same code. Deploy and migrate with `--env polish`.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "lv-spanish",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
+  // The language taught (packages/domain language.ts).
+  "vars": { "LANGUAGE": "es" },
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
@@ -19,4 +23,19 @@
       "migrations_dir": "migrations",
     },
   ],
+  "env": {
+    "polish": {
+      "name": "lv-polish",
+      "vars": { "LANGUAGE": "pl" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "lv_polish",
+          // Created 2026-12-15 with `wrangler d1 create lv_polish` (user's go-ahead).
+          "database_id": "553c24b0-5441-4c3f-b301-9a1666bc5ed2",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
 }

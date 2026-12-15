@@ -4,6 +4,8 @@ import stars from '../public/bg-stars.svg?raw';
 import { Nav } from './Nav.tsx';
 import { Runway } from './screens/Runway.tsx';
 import icon from '../public/icon.svg?raw';
+import indexHtml from '../index.html?raw';
+import polishIcon from '../public/pl/icon.svg?raw';
 import privacy from '../public/privacy.html?raw';
 import css from './styles.css?raw';
 import { useCountUp } from './useCountUp.ts';
@@ -72,6 +74,16 @@ describe('useCountUp', () => {
 });
 
 describe('background (DESIGN.md, user 2026-12-14)', () => {
+  it("names the instance in index.html and draws the Polish icon as the Spanish one's twin", () => {
+    // vite.config.ts fills these in from src/instances.ts (ADR 0003).
+    for (const slot of ['%INSTANCE_ID%', '%INSTANCE_TITLE%', '%INSTANCE_ICON%'])
+      expect(indexHtml).toContain(slot);
+    // The same ring of 12 big gold stars and scale; the Polish disc is white over red.
+    expect(polishIcon.match(/<polygon points="[\d., ]+"\/>/g)).toHaveLength(12);
+    expect(polishIcon).toContain('scale(1.165)');
+    expect(polishIcon).toContain('fill="#dc143c"');
+  });
+
   it('has the privacy policy Google needs to publish sign-in (R17)', () => {
     // Served at /privacy.html (the link in the Google sign-in branding, OPEN_QUESTIONS Q9).
     for (const text of ['Политика конфиденциальности', 'Privacy policy', 'Google', 'Cloudflare'])
@@ -99,7 +111,11 @@ describe('background (DESIGN.md, user 2026-12-14)', () => {
     );
     // Top first: dark filter, stars, EU blue fading to the left, the flag photo.
     expect(layer.indexOf("url('/bg-stars.svg')")).toBeLessThan(layer.indexOf('#003399'));
-    expect(layer.indexOf('#003399')).toBeLessThan(layer.indexOf("url('/bg-flag.avif')"));
+    expect(layer.indexOf('#003399')).toBeLessThan(layer.indexOf('var(--flag)'));
+    // The flag layer is the instance's (ADR 0003): Spain's photo by default, Poland's in Krok po kroku.
+    expect(css).toContain("--flag: url('/bg-flag.avif') 12% center / cover no-repeat #3a0a10;");
+    const polish = /:root\[data-instance='polish'\] \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(polish).toContain("url('/pl/bg-flag.svg')");
     expect(stars.match(/<polygon/g)).toHaveLength(12);
     // A big ring, at least four stars near the right edge (user, 2026-12-14): its centre sits 0.4
     // radius past the right edge, at 40 % of the height (size = ring / 0.38).

@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { LATEST_APK_URL } from '../platform.ts';
+import { latestApkUrl } from '../platform.ts';
 import { fakeApi, fakePlatform, renderWith } from '../testing/fakes.tsx';
 import { Settings } from './Settings.tsx';
 import { Stats } from './Stats.tsx';
@@ -52,7 +52,9 @@ describe('Settings (R12)', () => {
     expect(platform.open).toHaveBeenCalledWith(
       'https://github.com/velooor/lv_spanish/releases/latest/download/lv-espanol.apk',
     );
-    expect(LATEST_APK_URL).toMatch(/\/releases\/latest\/download\/lv-espanol\.apk$/);
+    expect(latestApkUrl('lv-espanol.apk')).toMatch(
+      /\/releases\/latest\/download\/lv-espanol\.apk$/,
+    );
   });
 
   it('says when a newer version exists, and makes Upgrade the main button', async () => {

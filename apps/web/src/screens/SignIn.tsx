@@ -8,8 +8,10 @@ import { type SignedIn, useApi } from '../api.ts';
 import { useAuth } from '../auth.ts';
 import { isGo, useKeys } from '../keys.ts';
 import { usePlatform } from '../platform.ts';
+import { useLanguage } from '../instance.ts';
 
 export const SignIn = () => {
+  const language = useLanguage();
   const api = useApi();
   const auth = useAuth();
   const { googleSignIn, native } = usePlatform();
@@ -60,7 +62,7 @@ export const SignIn = () => {
 
   return (
     <section className="card hero sign-in" aria-label="Вход">
-      <h1>¡Bienvenido!</h1>
+      <h1 lang={language.code}>{language.phrases.welcome}</h1>
       <p>
         Войдите, чтобы прогресс и статистика были только вашими. Материалы — общие для всех. Входить
         нужно один раз на устройстве.

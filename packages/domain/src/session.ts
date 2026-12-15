@@ -13,7 +13,7 @@ import { normText } from './dedupe.ts';
 import { type Rng, shuffle } from './random.ts';
 import type { ItemKind, Mode } from './schemas.ts';
 import { compareByPriority, isDue, type ReviewState } from './srs.ts';
-import { PERSON_LABELS, PERSONS, regularForm, TENSE_LABELS } from './verbs.ts';
+import { type Language, SPANISH } from './language.ts';
 
 export interface LearnExercise {
   type: 'learn';
@@ -78,6 +78,8 @@ export interface SessionInput {
    */
   related?: { grammar: readonly Grammar[]; verbs: readonly Verb[] };
   progress: ProgressMap;
+  /** The language being learned (persons, tenses, articles); Spanish when absent. */
+  language?: Language;
   mode: Mode;
   today: Day;
   size: number;
@@ -208,12 +210,17 @@ const gapExercise = (g: Grammar, rng: Rng): GapExercise => {
   };
 };
 
-const verbExercise = (v: Verb, direction: Direction, rng: Rng): VerbExercise | undefined => {
+const verbExercise = (
+  v: Verb,
+  direction: Direction,
+  rng: Rng,
+  lang: Language,
+): VerbExercise | undefined => {
   const person = Number(direction.slice(1));
   const answer = v.forms[person];
-  const label = PERSON_LABELS[PERSONS[person] ?? 'yo'];
+  const label = lang.personLabels[lang.persons[person] ?? ''] ?? '';
   if (answer === undefined) return undefined;
-  const regular = regularForm(v.infinitive, v.tense, person);
+  const regular = lang.regularForm(v.infinitive, v.tense, person);
   const guess = regular === undefined ? [] : distractors(answer, [regular], 1, rng);
   const others = distractors(answer, v.forms, OPTIONS - 1, rng).filter((f) => !guess.includes(f));
   const wrong = [...guess, ...others].slice(0, OPTIONS - 1);
@@ -224,7 +231,7 @@ const verbExercise = (v: Verb, direction: Direction, rng: Rng): VerbExercise | u
     direction,
     infinitive: v.infinitive,
     ru: v.ru,
-    tense: TENSE_LABELS[v.tense],
+    tense: lang.tenseLabels[v.tense] ?? v.tense,
     person: label,
     options: shuffle([answer, ...wrong], rng),
     answer,
@@ -258,7 +265,7 @@ const exerciseFor = (u: Unit, input: SessionInput, byId: Lookup): Exercise | und
     return g && gapExercise(g, input.rng);
   }
   const v = byId.verb.get(u.id);
-  return v && verbExercise(v, u.direction, input.rng);
+  return v && verbExercise(v, u.direction, input.rng, input.language ?? SPANISH);
 };
 
 interface Lookup {
@@ -341,8 +348,11 @@ const newWordsFirst = (units: Unit[]): Unit[] => {
 };
 
 /** "el libro" → "libro"; "el/la estudiante" → "estudiante" (for linking a word to a verb). */
-const bare = (es: string): string =>
-  normText(es).replace(/^(?:el\/la|el|la|los|las|un|una|unos|unas)\s+/, '');
+const bare = (es: string, lang: Language): string => {
+  const s = normText(es);
+  const article = lang.articles.find((a) => s.startsWith(`${a} `));
+  return article === undefined ? s : s.slice(article.length + 1);
+};
 
 /**
  * The verbs and grammar items related to a word (R6, Mixed): a verb whose infinitive is the word;
@@ -352,8 +362,9 @@ export const relatedTo = (
   word: Word,
   verbs: readonly Verb[],
   grammar: readonly Grammar[],
+  lang: Language = SPANISH,
 ): { verbs: Verb[]; grammar: Grammar[] } => {
-  const base = bare(word.es);
+  const base = bare(word.es, lang);
   const vs = verbs.filter((v) => normText(v.infinitive) === base);
   const answers = new Set([base, normText(word.es)]);
   for (const v of vs) for (const f of [v.infinitive, ...v.forms]) answers.add(normText(f));
@@ -396,7 +407,7 @@ const mixedSession = (input: SessionInput): Session => {
   const relatedOf = (u: Unit): Unit[] => {
     const w = u.direction === 'es-ru' ? byId.word.get(u.id) : undefined;
     if (!w) return [];
-    const rel = relatedTo(w, verbs, grammar);
+    const rel = relatedTo(w, verbs, grammar, input.language);
     const candidates = every
       .filter(
         (c) =>

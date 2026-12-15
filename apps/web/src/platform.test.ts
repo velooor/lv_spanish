@@ -18,6 +18,11 @@ describe('speaker (pronunciation, R16)', () => {
     expect(tts.speak).toHaveBeenCalledWith({ text: 'hola', lang: 'es-ES', rate: 0.9 });
   });
 
+  it('speaks Polish in the Polish app (ADR 0003)', () => {
+    speaker(true, 'pl-PL')?.('dzień dobry');
+    expect(tts.speak).toHaveBeenCalledWith({ text: 'dzień dobry', lang: 'pl-PL', rate: 0.9 });
+  });
+
   it("uses the browser's speech on the web, with a Spanish voice when there is one", () => {
     const synth = {
       cancel: vi.fn(),

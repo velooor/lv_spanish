@@ -20,6 +20,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Tooling, lint and TypeScript
 
+- **`wrangler dev` dies with `database is locked: SQLITE_BUSY`** when a second local Worker (e.g. the Polish one) reloads. · Both use the same `.wrangler/state`. · Give the second one its own `--persist-to <dir>` (and apply its migrations with the same flag). · 2026-12-15
+
 - **The same Stop hook warning after every push, with a clean tree.** · The push hook runs `cap sync`, which rewrites the tracked `capacitor.build.gradle` and `capacitor.settings.gradle` with the same content but a new mtime. · `GENERATED` in `stopCheck.ts` skips them. · 2026-12-14
 - **The Stop hook says "Code changed but docs/ did not … no test did" although `git status` is clean.** · It took the newest file under `apps/` as a code change, and a local Android build or Android Studio writes git-ignored files there (`dist-android/`, `local.properties`, Gradle and Capacitor sync output). · `realStopDeps.newest` now skips every path git ignores (`gitIgnored`, one `git ls-files --ignored` per run). · 2026-12-14
 - **A file needed by every clone is missing from git** (`apps/web/.env.android`). · The `.env.*` rule carried over from lv_banking ignores it. · Unignored by name in `.gitignore` (a public URL, no secret); check new dotfiles with `git check-ignore -v <file>`. · 2026-12-14
@@ -57,6 +59,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 - **A more specific CSS selector silently wins** (a heading renders small or muted). · `.parent p` (0,1,1) beats `.child` (0,1,0). · Scope the rule under the container: `.parent .child`. · 2026-12-11
 
 ## Web UI
+
+- **An SVG shows as a broken image** while the same file looks fine in an editor. · An XML comment containing `--` (e.g. a CSS variable name) makes the whole file invalid. · Never write `--` inside `<!-- -->`; check with `xmllint --noout file.svg`. · 2026-12-15
 
 - **A 3D flip card shows its back side mirrored, or both faces at once.** · `backdrop-filter` on a face breaks `backface-visibility: hidden` in Chromium. · The learn card's faces are solid (`#0e1220`, `backdrop-filter: none`); only flat heroes are glass. · 2026-12-14
 - **Pressing → twice quickly moves only one screen** (or a test sees the old screen). · `hashchange` fires asynchronously, so React state still holds the old screen when the second key arrives. · Read the screen from `window.location.hash` in the key handler (`App.tsx`). · 2026-12-14

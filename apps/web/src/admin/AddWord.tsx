@@ -2,9 +2,11 @@
 import { useState } from 'react';
 import { type Topic, useApi } from '../api.ts';
 import { useAction } from './useAction.ts';
+import { useLanguage } from '../instance.ts';
 
 export const AddWord = ({ topics, onSaved }: { topics: Topic[]; onSaved: () => void }) => {
   const api = useApi();
+  const language = useLanguage();
   const { busy, run } = useAction();
   const [es, setEs] = useState('');
   const [ru, setRu] = useState('');
@@ -35,7 +37,7 @@ export const AddWord = ({ topics, onSaved }: { topics: Topic[]; onSaved: () => v
           По-испански
           <input
             value={es}
-            lang="es"
+            lang={language.code}
             onChange={(e) => {
               setEs(e.target.value);
             }}

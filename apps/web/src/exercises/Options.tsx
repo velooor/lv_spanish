@@ -12,7 +12,7 @@ interface Props {
   onNext: () => void;
   /** Shown after a pick (explanation, hint). */
   after?: ReactNode;
-  lang?: 'es' | 'ru';
+  lang?: 'es' | 'pl' | 'ru';
 }
 
 export const Options = ({ options, answer, onResult, onNext, after, lang }: Props) => {

@@ -40,14 +40,14 @@ Both fonts are self-hosted through `@fontsource-variable`, so the APK works offl
 
 ## Layout and screens
 
-- **Top bar**: the icon + "Español en marcha" (Bricolage 800, condensed), centred; not sticky. It is big, `clamp(1.6rem, 6.5vw, 2.2rem)`, with the icon at 1.4 em (user, 2026-12-14: "title bigger").
+- **Top bar**: the instance's icon + title ("Español en marcha" or "Krok po kroku", R18; Bricolage 800, condensed), centred; not sticky. It is big, `clamp(1.6rem, 6.5vw, 2.2rem)`, with the icon at 1.4 em (user, 2026-12-14: "title bigger").
 - **Nav** (`Nav.tsx`, every width): a floating glass pill at the bottom with Учить · Прогресс · Материалы · Настройки. The highlight (`.nav-glide`, the accent gradient with a warm glow) glides to the chosen link: 0.32 s, `--ease`; `Nav.tsx` measures the link into `--glide-x` / `--glide-w`. The nav sits outside the top bar, so its `backdrop-filter` traps nothing.
 - **Train**: topic chip (opens the topic picker sheet), mode pills (the chosen one has a gualda underline), the **session runway**, then one exercise card, max width 560 px. Empty or caught-up state: a short message.
 - **Session runway** (`screens/Runway.tsx`): one thin tick per exercise, spread across the width with a `n/total` count on the right. Right is green, wrong rose, a learn card seen gold, and each glows. The current exercise is a tall glowing white line, upcoming ones are dim. The ticks rise once when the session loads (22 ms stagger).
-- **Summary**: "¡Muy bien!", the right-answer count huge in green with a glow, and "/total" small and muted.
+- **Summary**: "¡Muy bien!" ("Świetnie!" in the Polish app), the right-answer count huge in green with a glow, and "/total" small and muted.
 - **Progress**: the hero is the number of words known, huge (`clamp(5rem, 28vw, 7.5rem)`), green with a glow, counting up once (`useCountUp`). Under it: "выучено из N", and "N к повторению сегодня" in gualda. Then, when words are in progress, a line that says how many and how a word becomes known: right answers on four different days, today and then after 1, 2 and 4 more days, so about a week, in both directions; repeats on the same day don't speed it up. Added after the user saw "0 выучено" after a lot of practice (2026-12-14). Then two facts (answers today, accuracy) as big numbers with labels. Then the topics as a hairline list, each with a thin bar (known green with a glow, learning amber) and a legend that colours known and learning to match.
 - **Admin**: sections separated by hairlines. Topics (list with ↑ ↓, rename, delete), Import (topic select, kind tabs, textarea, Validate → preview → Save), Prompts (kind tabs, editable textarea, Save, Copy prompt, Copy schema, Copy prompt + schema), Add word, Words (topic select incl. "Без темы", rows with Изменить / Удалить; edit opens the same fields as Add word).
-- **Sign-in** (`screens/SignIn.tsx`, R17): the only screen when the device has no session (no nav). A centred glass hero (`.sign-in`, the done card's twin with a gualda corner light): "¡Bienvenido!", one line on what is personal and what is shared, then Google's own button (web, dark pill, Russian) or "Войти через Google" (Android, Enter starts it). Local builds show an email form instead.
+- **Sign-in** (`screens/SignIn.tsx`, R17): the only screen when the device has no session (no nav). A centred glass hero (`.sign-in`, the done card's twin with a gualda corner light): "¡Bienvenido!" ("Witaj!"), one line on what is personal and what is shared, then Google's own button (web, dark pill, Russian) or "Войти через Google" (Android, Enter starts it). Local builds show an email form instead.
 - **Settings**: the account first (`.account`: "Вы вошли как …" and a ghost "Выйти"), then app version; Android only: a status line (`.update`: gualda glow "Есть новая версия: 1.N.", green "У вас последняя версия.", muted while checking or when the check fails), then an Upgrade button that downloads the newest APK, with a one-line hint on installing it (R12). Upgrade is the accent button when a newer version exists, a ghost button otherwise.
 
 ## Components (twins: copy these)
@@ -114,3 +114,10 @@ Android sources in `apps/web/assets/`:
 - `splash.png` / `splash-dark.png`: the icon on `#070a12`.
 
 They were rendered from the same drawing with Playwright, and the launcher files come from `npx capacitor-assets generate --android --iconBackgroundColor '#070a12' --splashBackgroundColor '#070a12'` (plus the dark variants). At 16 px the Ñ blurs, but the flag disc in its ring of stars still reads on light and dark tabs.
+
+### The Polish app (R18, ADR 0003; user, 2026-12-15: "Krok po kroku, polish flag + eu as in spanish version")
+
+- **Same design.** `:root[data-instance='polish']` changes only `--rojo` (a cooler red, `#ff4766`) and `--flag`, the background's flag layer: `public/pl/bg-flag.svg`, a waving white-over-red flag drawn as SVG (no photo yet; a photo can replace it), under the same dark filter, EU blue and star ring.
+- **Icon** `public/pl/icon.svg`: the Spanish icon's twin (the same 12 big stars, scale 1.165, no background) with the Polish flag as the disc and **Ł** in EU blue `#003399` with a white outline, so it reads on both halves (a two-colour Ł split at the middle read like a cross, 2026-12-15).
+- **Android icons** in `android/app/src/polish/res` (they override `src/main` in the `polish` flavor): sources rendered from the icon at the Spanish proportions (full 1024 on `#070a12`; foreground 731/1024, transparent; splash 512/2732 on `#070a12`), then `npx capacitor-assets generate --android` into a scratch copy of the project; only the files that differ are kept.
+- Learned-language text carries `lang="pl"` and uses the display font, as Spanish does.

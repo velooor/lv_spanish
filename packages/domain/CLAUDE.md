@@ -4,16 +4,17 @@
 
 ## What is here
 
-| File         | Holds                                                                       |
-| ------------ | --------------------------------------------------------------------------- |
-| `schemas.ts` | zod schemas for imports (R2) and API bodies; `jsonSchemaFor(kind)` (R3)     |
-| `prompts.ts` | Default AI prompts with examples per kind; earlier defaults for the upgrade |
-| `dates.ts`   | `YYYY-MM-DD` arithmetic without `Date`                                      |
-| `srs.ts`     | Spaced repetition: `review`, `isDue`, `priority` (R7)                       |
-| `verbs.ts`   | Persons, tenses, regularised wrong forms                                    |
-| `session.ts` | Exercise types and `buildSession` for every mode (R5, R6)                   |
-| `stats.ts`   | Per-topic counts (R8)                                                       |
-| `random.ts`  | Seeded shuffle and pick (the random function is passed in)                  |
+| File          | Holds                                                                       |
+| ------------- | --------------------------------------------------------------------------- |
+| `schemas.ts`  | zod schemas for imports (R2) and API bodies; `jsonSchemaFor(kind)` (R3)     |
+| `prompts.ts`  | Default AI prompts with examples per kind; earlier defaults for the upgrade |
+| `dates.ts`    | `YYYY-MM-DD` arithmetic without `Date`                                      |
+| `srs.ts`      | Spaced repetition: `review`, `isDue`, `priority` (R7)                       |
+| `verbs.ts`    | Spanish persons, tenses, regularised wrong forms                            |
+| `language.ts` | The learned language (Spanish, Polish): persons, tenses, phrases (R18)      |
+| `session.ts`  | Exercise types and `buildSession` for every mode (R5, R6)                   |
+| `stats.ts`    | Per-topic counts (R8)                                                       |
+| `random.ts`   | Seeded shuffle and pick (the random function is passed in)                  |
 
 ## Rules
 

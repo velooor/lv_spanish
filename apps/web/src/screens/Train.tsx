@@ -10,6 +10,7 @@ import { useAsync } from '../useAsync.ts';
 import { MODE_LABELS, readMode, readTopics, saveMode, saveTopics } from './prefs.ts';
 import { type Mark, Runway } from './Runway.tsx';
 import { TopicPicker } from './TopicPicker.tsx';
+import { useLanguage } from '../instance.ts';
 
 /** Stored topics that still exist; on the very first open, the first topic (R5). */
 export const chosenTopics = (stored: number[] | null, topics: Topic[]): number[] => {
@@ -19,6 +20,7 @@ export const chosenTopics = (stored: number[] | null, topics: Topic[]): number[]
 };
 
 export const Train = () => {
+  const language = useLanguage();
   const api = useApi();
   const platform = usePlatform();
   const { data: topics, error } = useAsync(() => api.topics(), []);
@@ -45,7 +47,7 @@ export const Train = () => {
   if (topics.length === 0)
     return (
       <div className="card done-card">
-        <h1>¡Hola!</h1>
+        <h1 lang={language.code}>{language.phrases.hello}</h1>
         <p>Пока нет ни одной темы. Добавьте первую тему и слова в разделе «Материалы».</p>
         <a className="btn" href="#/admin">
           Открыть материалы
@@ -223,6 +225,7 @@ const Summary = ({
   score: { right: number; total: number };
   onAgain: () => void;
 }) => {
+  const language = useLanguage();
   // Keyboard (R15): Enter starts another session.
   useKeys((e) => {
     if (isGo(e, 'Enter')) {
@@ -232,7 +235,7 @@ const Summary = ({
   });
   return (
     <div className="card done-card">
-      <h2>¡Muy bien!</h2>
+      <h2 lang={language.code}>{language.phrases.wellDone}</h2>
       {score.total > 0 && (
         <>
           <div className="big-number">
