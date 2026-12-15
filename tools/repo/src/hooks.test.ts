@@ -94,6 +94,21 @@ describe('stop-check hook', () => {
     expect(w.touched()).toBe(1);
   });
 
+  it("asks for the other app's twin when only one app's file changed (user's rule, 2026-12-15)", () => {
+    const w = world({ times: { 'apps/web/public/icon.svg': 200 } });
+    const out = JSON.parse(stopCheck('{}', w.d)) as { decision: string; reason: string };
+    expect(out.decision).toBe('block');
+    expect(out.reason).toContain(
+      'apps/web/public/icon.svg changed, but its twin in the other app (apps/web/public/pl/icon.svg) did not',
+    );
+    const polishOnly = world({ times: { 'apps/web/android/app/src/polish/res/x.png': 200 } });
+    expect(stopCheck('{}', polishOnly.d)).toContain('apps/web/android/app/src/main/res');
+    const both = world({
+      times: { 'apps/web/public/icon.svg': 200, 'apps/web/public/pl/icon.svg': 200 },
+    });
+    expect(stopCheck('{}', both.d)).not.toContain('twin');
+  });
+
   it('only warns the second time (never loops) and flags size limits', () => {
     const w = world({ times: { 'CLAUDE.md': 200 }, measure: 999 });
     const out = JSON.parse(stopCheck('{"stop_hook_active":true}', w.d)) as {

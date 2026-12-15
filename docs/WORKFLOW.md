@@ -71,6 +71,12 @@ Mark it "(user's rule, YYYY-MM-DD)" and tell the user in one line where it was s
 
 - **Big change: plan first.** This means a new data flow, a new source, a new screen, retry logic, or anything touching more than about 3 files. Give a short plan (files, approach, risks) and wait for "go". Small UI tweaks can go straight ahead. **When the user has said to work autonomously**, write the plan into `docs/PLAN.md` first and proceed; the user reviews it there.
 - **Batch the work.** When the user lists several points, do them all in one pass and answer point by point.
+- **Both apps unless the user names one** (user's rule, 2026-12-15). The code base builds two apps (R18, ADR 0003): Español en marcha and Krok po kroku. A request ("change the background", "fix the prompt", "add a button") is for both: web, Worker, D1 and APK. In practice:
+  - Shared code reads what differs from `instances.ts` / `language.ts`; never hard-code one app's name, address, locale or phrase (`tools/repo/src/instances.test.ts` fails otherwise).
+  - A per-app file changes together with its twin (icon, background, Android icons; the Stop hook's `TWINS` asks when only one side moved).
+  - Content in the learned language (prompts, examples, phrases) gets a Spanish and a Polish version.
+  - Data fixed by hand in production goes to both D1s (`--env polish` for the Polish one).
+  - When something cannot apply to the other app, say so in the answer.
 - **Find the twin.** Every new button, screen, picker, tag or animation copies the most similar existing one:
   1. Pick the closest element.
   2. Grep its class across all CSS and TSX. Add the new element to every rule where the twin appears: look, hover, `:disabled`, focus, reduced motion and animations.
@@ -148,9 +154,10 @@ New code ships with tests in the same change. A bug fix comes with a test that f
   2. Requires `docs/` to have changed.
   3. Requires tests to have changed when source did.
   4. Checks the size limits.
-  5. Stages new files.
-  6. Rebuilds each build in `BUILDS` when it is stale (the web app, `apps/web/dist`).
-  7. When app code changed and all of the above passed: makes sure the local preview answers on <http://localhost:8788> (starts `npm run preview` detached if not; log in the system temp folder) and prints the URL. "Ready" therefore means tests, docs and a localhost to review (user's rule, 2026-12-14).
+  5. Asks for the twin in the other app when only one app's file changed (`TWINS`: icon, background, Android icons; user's rule, 2026-12-15).
+  6. Stages new files.
+  7. Rebuilds each build in `BUILDS` when it is stale (the web app, `apps/web/dist`).
+  8. When app code changed and all of the above passed: makes sure the local preview answers on <http://localhost:8788> (starts `npm run preview` detached if not; log in the system temp folder) and prints the URL. "Ready" therefore means tests, docs and a localhost to review (user's rule, 2026-12-14).
 
   It blocks once, then only warns (`stop_hook_active`), and skips headless runs (`HEADLESS_AI_RUN`). Claude Code loads it only when the session starts in `~/dev/lv_spanish`; from another folder, run it by hand before finishing: `echo '{}' | CLAUDE_PROJECT_DIR=$PWD node .claude/hooks/stop-check.ts`.
 
