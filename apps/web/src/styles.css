@@ -28,10 +28,10 @@
   --flag: url('/bg-flag.avif') 12% center / cover no-repeat #3a0a10;
 }
 /* Krok po kroku (ADR 0003; user, 2026-12-15: the Polish flag with the EU stars, as in the Spanish
-   app): the same design; the flag is Poland's (public/pl/bg-flag.svg), its red a little cooler. */
+   app): the same design; the flag is Poland's (public/pl/bg-flag.avif: the waving flag with the white eagle on its red shield), its red a little cooler. */
 :root[data-instance='polish'] {
   --rojo: #ff4766;
-  --flag: url('/pl/bg-flag.svg') 20% center / cover no-repeat #5a0a1c;
+  --flag: url('/pl/bg-flag.avif') 28% center / cover no-repeat #5a0a1c;
 }
 
 /* A state colour drives glow and corner light; it always comes with words too. */
