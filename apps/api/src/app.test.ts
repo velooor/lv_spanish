@@ -263,6 +263,29 @@ describe('training (R5–R8)', () => {
     expect((await call('GET', `/session?topics=x&today=${TODAY}`)).status).toBe(400);
   });
 
+  it("brings a word's verb from another topic into Mixed (user, 2026-12-15)", async () => {
+    const { body: words } = await call<{ id: number }>('POST', '/topics', { title: 'Words' });
+    const { body: verbs } = await call<{ id: number }>('POST', '/topics', { title: 'Verbs' });
+    await call('POST', '/import/words', {
+      topicId: words.id,
+      items: [{ es: 'tener', ru: 'иметь' }, ...sixWords.slice(0, 3)],
+    });
+    await call('POST', '/import/verbs', {
+      topicId: verbs.id,
+      items: [{ infinitive: 'tener', ru: 'иметь', tense: 'presente', forms }],
+    });
+    const s = await call<{ exercises: { type: string }[] }>(
+      'GET',
+      `/session?topics=${String(words.id)}&today=${TODAY}`,
+    );
+    expect(s.body.exercises.some((e) => e.type === 'verb')).toBe(true);
+    const test = await call<{ exercises: { type: string }[] }>(
+      'GET',
+      `/session?topics=${String(words.id)}&today=${TODAY}&mode=test`,
+    );
+    expect(test.body.exercises.some((e) => e.type === 'verb')).toBe(false);
+  });
+
   it('keeps a wrong answer in today and counts stats', async () => {
     const id = await setup();
     const word = (await call<{ id: number }[]>('GET', '/words')).body[0]!;

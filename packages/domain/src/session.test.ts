@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type ProgressMap, progressKey } from './model.ts';
 import { seeded } from './random.ts';
 import type { Mode } from './schemas.ts';
-import { buildSession, type Exercise, type SessionInput } from './session.ts';
+import { buildSession, type Exercise, relatedTo, type SessionInput } from './session.ts';
 import type { ReviewState } from './srs.ts';
 import { grammar, TODAY, verb, words } from './testing.ts';
 
@@ -119,6 +119,66 @@ describe('buildSession — mixed', () => {
 
   it('respects the size', () => {
     expect(buildSession(input({ size: 3 })).exercises).toHaveLength(3);
+  });
+});
+
+describe('buildSession — mixed: related verb and grammar tasks (user, 2026-12-15)', () => {
+  const tener = { id: 50, es: 'tener', ru: 'иметь', note: null, topicId: 1 };
+  const tiene = {
+    ...grammar(70),
+    sentence: 'Ella ___ un perro.',
+    answer: 'tiene',
+    wrong: ['tengo', 'tienes'],
+  };
+  const libro = { ...grammar(71), sentence: 'Leo ___.', answer: 'libro', wrong: ['mesa', 'casa'] };
+  const other = grammar(72); // answer "soy": unrelated to tener
+
+  it('links a word to its verb and to gaps answered by the word or a verb form', () => {
+    const elLibro = { id: 51, es: 'el libro', ru: 'книга', note: null, topicId: 1 };
+    const rel = relatedTo(tener, [verb(60)], [tiene, libro, other]);
+    expect(rel.verbs.map((v) => v.id)).toEqual([60]);
+    expect(rel.grammar.map((g) => g.id)).toEqual([70]);
+    expect(relatedTo(elLibro, [verb(60)], [tiene, libro, other]).grammar.map((g) => g.id)).toEqual([
+      71,
+    ]);
+    expect(relatedTo({ ...tener, es: ' Tener ' }, [verb(60)], []).verbs).toHaveLength(1);
+  });
+
+  it('follows the word with its verb form and grammar gap', () => {
+    const ws = [tener, ...words(3)];
+    const s = buildSession(
+      input({ words: ws, bank: ws, verbs: [verb(60)], grammar: [tiene, other] }),
+    );
+    const tenerTest = s.exercises.findIndex(
+      (e) => e.type === 'choice' && e.itemId === 50 && e.direction === 'es-ru',
+    );
+    expect(tenerTest).toBeGreaterThanOrEqual(0);
+    const next = s.exercises.slice(tenerTest + 1, tenerTest + 3);
+    expect(next.map((e) => e.type).sort()).toEqual(['gap', 'verb']);
+    expect(next.find((e) => e.type === 'gap')?.itemId).toBe(70);
+  });
+
+  it('finds a related verb imported under another topic', () => {
+    const ws = [tener];
+    const s = buildSession(
+      input({ words: ws, bank: [...ws, ...words(4)], related: { verbs: [verb(60)], grammar: [] } }),
+    );
+    expect(s.exercises.some((e) => e.type === 'verb' && e.itemId === 60)).toBe(true);
+  });
+
+  it('keeps room for grammar and verbs when many new words wait', () => {
+    const ws = words(30);
+    const s = buildSession(
+      input({ words: ws, bank: ws, size: 18, grammar: [grammar(80), grammar(81), grammar(82)] }),
+    );
+    expect(s.exercises).toHaveLength(18);
+    expect(s.exercises.filter((e) => e.type === 'gap').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('uses each related task once, even when two words lead to it', () => {
+    const ws = [tener, { ...tener, id: 52, ru: 'обладать' }];
+    const s = buildSession(input({ words: ws, bank: [...ws, ...words(3)], grammar: [tiene] }));
+    expect(s.exercises.filter((e) => e.type === 'gap')).toHaveLength(1);
   });
 });
 

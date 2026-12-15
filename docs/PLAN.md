@@ -80,6 +80,12 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Settings says whether a newer APK exists (GitHub's latest release vs the installed version) [R12] — 2026-12-14
 - [x] Pronunciation: 🔊 and S say the Spanish aloud; native text-to-speech in the app, the browser's speech on the web [R16] — 2026-12-14
 
+## Phase 9 — Shared app (user, 2026-12-15)
+
+- [x] Mixed brings a word's related tasks: its verb conjugation and the grammar gaps it fills, from any topic, and keeps a third of the session for grammar and verbs [R6] — 2026-12-15
+- [ ] Accounts: Google sign-in, progress and statistics per person, materials shared; today's statistics stay with the owner's account [R17]
+- [ ] Polish instance: groundwork (ADR, instance config) [backlog]
+
 ## Backlog
 
 - **Accounts (user, 2026-12-14: "I am going to share the app with others"):** sign in with Google; each person gets their own progress and statistics. This is a deliberate exception to R11 (no login) and the no-security rule, asked for by the user. Open points for later: whether the word bank and topics are shared or per person, and who may edit materials.
