@@ -1,5 +1,17 @@
 /** The client for docs/API.md. Screens get it from context, so tests pass a fake. */
-import type { Answer, Counts, Issue, Kind, Mode, Session } from '@lvs/domain';
+import type {
+  Answer,
+  Counts,
+  Grammar,
+  Issue,
+  Kind,
+  Mode,
+  ReviewState,
+  Session,
+  Tally,
+  Verb,
+  Word,
+} from '@lvs/domain';
 import { createContext, useContext } from 'react';
 import type { Auth } from './auth.ts';
 
@@ -63,7 +75,10 @@ export interface Api {
   savePrompt: (kind: Kind, text: string) => Promise<Prompt>;
   schemas: () => Promise<{ kind: Kind; json: string }[]>;
   session: (topics: number[], mode: Mode, today: string) => Promise<Session>;
-  answer: (today: string, answers: Answer[]) => Promise<void>;
+  /** `id` (the Android app's batch id, R20) makes a resent batch count once. */
+  answer: (today: string, answers: Answer[], id?: string) => Promise<void>;
+  /** R20: the offline copy, only the parts whose version differs from `have`. */
+  sync: (have: { materials: number | null; progress: number | null }) => Promise<SyncData>;
   stats: (today: string) => Promise<Stats>;
   /** R17: exchanges a Google ID token for the app's own session. */
   signInGoogle: (idToken: string) => Promise<SignedIn>;
@@ -75,6 +90,18 @@ export interface Api {
   admins: () => Promise<Admins>;
   addAdmin: (email: string) => Promise<Admins>;
   removeAdmin: (email: string) => Promise<Admins>;
+}
+
+export interface ProgressEntry extends ReviewState {
+  key: string;
+}
+export interface SyncData {
+  materialsVersion: number;
+  progressVersion: number;
+  materials?: { topics: Topic[]; words: Word[]; grammar: Grammar[]; verbs: Verb[] };
+  progress?: ProgressEntry[];
+  all: Tally;
+  answersByDay: Record<string, Tally>;
 }
 
 export interface Admins {
@@ -149,9 +176,14 @@ export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i), au
     schemas: () => call('GET', '/schemas'),
     session: (topics, mode, today) =>
       call('GET', `/session?topics=${topics.join(',')}&mode=${mode}&today=${today}`),
-    answer: async (today, answers) => {
-      await call('POST', '/answers', { today, answers });
+    answer: async (today, answers, id) => {
+      await call('POST', '/answers', id ? { today, answers, id } : { today, answers });
     },
+    sync: (have) =>
+      call(
+        'GET',
+        `/sync?materials=${have.materials === null ? '' : String(have.materials)}&progress=${have.progress === null ? '' : String(have.progress)}`,
+      ),
     stats: (today) => call('GET', `/stats?today=${today}`),
     signInGoogle: (idToken) => call('POST', '/auth/google', { idToken }),
     signInDev: (email) => call('POST', '/auth/dev', { email }),

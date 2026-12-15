@@ -1,8 +1,9 @@
 /** Sessions, answers and stats (R5–R8; docs/API.md). The rules live in @lvs/domain. */
 import {
   type Answer,
+  type Bank,
   buildSession,
-  computeStats,
+  materialFor,
   type Day,
   type Grammar,
   type Mode,
@@ -12,6 +13,9 @@ import {
   type Rng,
   type Session,
   type StatItem,
+  statsReport,
+  type StatsReport,
+  type Tally,
   type Language,
   type Verb,
   type Word,
@@ -84,6 +88,17 @@ const loadTasks = async (db: Q, topics: number[] | null) => {
   return { grammar, verbs };
 };
 
+/** The whole bank in memory, when it is small enough (it is, by far: about 1,500 items today). */
+const loadBank = async (db: Q): Promise<Bank | null> => {
+  const words = await db.all<WordRow>(
+    `SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT ${String(BANK_LIMIT)}`,
+  );
+  const { grammar, verbs } = await loadTasks(db, null);
+  return words.length < BANK_LIMIT && grammar.length < BANK_LIMIT && verbs.length < BANK_LIMIT
+    ? { words, grammar, verbs }
+    : null;
+};
+
 export const createSession = async (
   db: Q,
   query: { topics: number[]; mode: Mode; today: Day; size: number },
@@ -92,31 +107,23 @@ export const createSession = async (
   language: Language,
 ): Promise<Session> => {
   const t = query.topics;
-  // Each table is read once and the topics are picked in memory: reading the bank twice (and, in
-  // Mixed, every grammar item and verb twice) cost CPU the Worker does not have (2026-12-15).
-  const bank = await db.all<WordRow>(
-    `SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT ${String(BANK_LIMIT)}`,
-  );
-  const inChosen = (x: { topicId: number | null }) => x.topicId !== null && t.includes(x.topicId);
-  const words: Word[] =
-    bank.length < BANK_LIMIT
-      ? bank.filter(inChosen)
-      : await db.all<Word>(
+  // Each table is read once and the topics are picked in memory by the domain rule the offline
+  // Android app uses too (R20); reading tables twice cost CPU the Worker does not have (2026-12-15).
+  const bank = await loadBank(db);
+  const material = bank
+    ? materialFor(bank, t, query.mode)
+    : {
+        words: await db.all<Word>(
           `SELECT id, es, ru, note, topic_id AS topicId FROM words WHERE ${inTopics(t.length)}`,
           ...t,
-        );
-  // Mixed: a word's related verb and grammar tasks may sit in another topic (R6).
-  const related = query.mode === 'mixed' ? await loadTasks(db, null) : undefined;
-  const { grammar, verbs } =
-    related && related.grammar.length < BANK_LIMIT && related.verbs.length < BANK_LIMIT
-      ? { grammar: related.grammar.filter(inChosen), verbs: related.verbs.filter(inChosen) }
-      : await loadTasks(db, t);
+        ),
+        ...(await loadTasks(db, t)),
+        bank: await db.all<Word>(
+          `SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT ${String(BANK_LIMIT)}`,
+        ),
+      };
   return buildSession({
-    words,
-    grammar,
-    verbs,
-    bank,
-    ...(related ? { related } : {}),
+    ...material,
     progress: await loadProgress(db, userId),
     language,
     mode: query.mode,
@@ -132,7 +139,17 @@ export const saveAnswers = async (
   userId: number,
   today: Day,
   answers: Answer[],
-): Promise<void> => {
+  batchId?: string,
+): Promise<{ duplicate: boolean }> => {
+  // A batch the Android app sent before (its reply lost on a bad connection) counts once (R20).
+  if (batchId) {
+    const seen = await db.first(
+      'SELECT 1 AS yes FROM answer_batches WHERE user_id = ? AND id = ?',
+      userId,
+      batchId,
+    );
+    if (seen) return { duplicate: true };
+  }
   const progress = await loadProgress(db, userId);
   const stmts = answers.flatMap((a) => {
     const key = progressKey(a.kind, a.itemId, a.direction);
@@ -164,37 +181,74 @@ export const saveAnswers = async (
       ),
     ];
   });
+  if (batchId)
+    stmts.push(db.stmt('INSERT INTO answer_batches (user_id, id) VALUES (?, ?)', userId, batchId));
   await db.batch(stmts);
+  return { duplicate: false };
 };
 
-export const getStats = async (db: Q, userId: number, today: Day) => {
+const tally = async (db: Q, userId: number, day?: Day): Promise<Tally> => {
+  const r = await db.first<{ n: number; ok: number | null }>(
+    `SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers WHERE user_id = ?${day ? ' AND answered_on = ?' : ''}`,
+    ...(day ? [userId, day] : [userId]),
+  );
+  return { answers: r?.n ?? 0, correct: r?.ok ?? 0 };
+};
+
+export const getStats = async (db: Q, userId: number, today: Day): Promise<StatsReport> => {
   const items = await db.all<StatItem>(
     `SELECT 'word' AS kind, id, topic_id AS topicId FROM words
      UNION ALL SELECT 'grammar', id, topic_id FROM grammar_items
      UNION ALL SELECT 'verb', id, topic_id FROM verbs`,
   );
-  const { byTopic, total } = computeStats(items, await loadProgress(db, userId), today);
-  const day = await db.first<{ n: number; ok: number | null }>(
-    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers WHERE user_id = ? AND answered_on = ?',
-    userId,
+  return statsReport({
+    topics: await listTopics(db),
+    items,
+    progress: await loadProgress(db, userId),
     today,
-  );
-  const all = await db.first<{ n: number; ok: number | null }>(
-    'SELECT COUNT(*) AS n, SUM(correct) AS ok FROM answers WHERE user_id = ?',
-    userId,
-  );
-  const topics = (await listTopics(db)).map((t) => ({
-    id: t.id,
-    title: t.title,
-    ...(byTopic.get(t.id) ?? emptyLike()),
-  }));
-  const none = byTopic.get(null);
-  return {
-    topics: none ? [...topics, { id: null, title: 'Без темы', ...none }] : topics,
-    total,
-    today: { answers: day?.n ?? 0, correct: day?.ok ?? 0 },
-    accuracy: all && all.n > 0 ? (all.ok ?? 0) / all.n : null,
-  };
+    day: await tally(db, userId, today),
+    all: await tally(db, userId),
+  });
 };
 
-const emptyLike = () => ({ total: 0, new: 0, learning: 0, known: 0, due: 0, struggling: 0 });
+/** One stored progress row, as the offline app keeps it (R20). */
+export interface ProgressEntry extends ReviewState {
+  key: string;
+}
+
+/**
+ * What the Android app needs to study offline (R20), only the parts that changed: materials when
+ * `materials_version` (bumped by triggers on every change) differs from the device's, the user's
+ * progress when their answer count does. `answersByDay` lets the device count any day's answers.
+ */
+export const getSync = async (
+  db: Q,
+  userId: number,
+  have: { materials: number | null; progress: number | null },
+) => {
+  const materialsVersion =
+    (await db.first<{ value: number }>("SELECT value FROM meta WHERE key = 'materials_version'"))
+      ?.value ?? 0;
+  const all = await tally(db, userId);
+  const progressVersion = all.answers;
+  const bank = have.materials === materialsVersion ? null : await loadBank(db);
+  const progress =
+    have.progress === progressVersion
+      ? null
+      : [...(await loadProgress(db, userId))].map(([key, st]): ProgressEntry => ({ key, ...st }));
+  const byDay = await db.all<{ day: string; n: number; ok: number | null }>(
+    `SELECT answered_on AS day, COUNT(*) AS n, SUM(correct) AS ok FROM answers
+     WHERE user_id = ? GROUP BY answered_on ORDER BY answered_on DESC LIMIT 60`,
+    userId,
+  );
+  return {
+    materialsVersion,
+    progressVersion,
+    ...(bank ? { materials: { topics: await listTopics(db), ...bank } } : {}),
+    ...(progress ? { progress } : {}),
+    all,
+    answersByDay: Object.fromEntries(
+      byDay.map((d) => [d.day, { answers: d.n, correct: d.ok ?? 0 }]),
+    ) as Record<string, Tally>,
+  };
+};

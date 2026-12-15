@@ -1,4 +1,5 @@
 /** Version and, in the Android app only, the Upgrade button with a newer-version check (R12). */
+import { DeviceCopy } from '../offline/OfflineViews.tsx';
 import { useApi } from '../api.ts';
 import { useAuth } from '../auth.ts';
 import { useAsync } from '../useAsync.ts';
@@ -88,6 +89,7 @@ export const Settings = () => {
         </p>
         {p.native ? <Upgrade /> : <GetTheApp />}
       </section>
+      <DeviceCopy />
     </>
   );
 };

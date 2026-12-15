@@ -545,3 +545,31 @@ export const buildSession = (input: SessionInput): Session => {
   }
   return { practice, exercises };
 };
+
+/** The whole material of an app: what a session is built from (the Worker and the offline app). */
+export interface Bank {
+  words: readonly Word[];
+  grammar: readonly Grammar[];
+  verbs: readonly Verb[];
+}
+
+/**
+ * The material part of `SessionInput` for the chosen topics (R6): their words, grammar and verbs;
+ * the whole bank for distractors; and in Mixed every grammar item and verb, so a word's related
+ * tasks come along from any topic. One rule for the Worker and the Android app offline (R20).
+ */
+export const materialFor = (
+  bank: Bank,
+  topics: readonly number[],
+  mode: Mode,
+): Pick<SessionInput, 'words' | 'grammar' | 'verbs' | 'bank' | 'related'> => {
+  const chosen = new Set(topics);
+  const inChosen = (x: { topicId: number | null }) => x.topicId !== null && chosen.has(x.topicId);
+  return {
+    words: bank.words.filter(inChosen),
+    grammar: bank.grammar.filter(inChosen),
+    verbs: bank.verbs.filter(inChosen),
+    bank: bank.words,
+    ...(mode === 'mixed' ? { related: { grammar: bank.grammar, verbs: bank.verbs } } : {}),
+  };
+};

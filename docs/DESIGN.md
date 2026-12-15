@@ -54,6 +54,8 @@ Both fonts are self-hosted through `@fontsource-variable`, so the APK works offl
 
 - **Администраторы panel** (`admin/AdminsPanel.tsx`, last on Materials, R19): a twin of the Topics panel. The owner's row says «владелец» and has no button; each other admin has a ghost danger «Убрать»; an email field and «Добавить» below.
 
+- **Offline (R20, Android only, `offline/OfflineViews.tsx`):** under the title a quiet `.offline-badge`: a bordered «Офлайн» pill while the server is out of reach, and «N ответов ждут отправки» while answers wait. Settings ends with «Данные на устройстве»: when the copy was updated, the unsent answers (or «Все ответы отправлены») and a ghost «Обновить сейчас». Materials offline: «Нужно подключение к интернету: материалы меняются на сервере.» Nothing of this on the web.
+
 ## Components (twins: copy these)
 
 - `.btn`: the accent gradient with a warm glow and dark text. Variants: `.btn.ghost` (glass, hairline), `.btn.small`, `.btn.danger`, `.btn.wide`. Disabled is plain and dim (no gradient).

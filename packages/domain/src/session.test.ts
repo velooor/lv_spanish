@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { type ProgressMap, progressKey } from './model.ts';
 import { seeded } from './random.ts';
 import type { Mode } from './schemas.ts';
-import { buildSession, type Exercise, relatedTo, type SessionInput } from './session.ts';
+import {
+  buildSession,
+  type Exercise,
+  materialFor,
+  relatedTo,
+  type SessionInput,
+} from './session.ts';
 import type { ReviewState } from './srs.ts';
 import { grammar, TODAY, verb, words } from './testing.ts';
 
@@ -298,4 +304,47 @@ describe('buildSession — a big bank (Polish production, 2026-12-15)', () => {
       expect(c.calls()).toBeLessThan(20_000);
     },
   );
+});
+
+describe('materialFor (R6, R20: one rule for the Worker and the offline app)', () => {
+  const bank = {
+    words: [...words(3, 1), ...words(2, 2, 10), ...words(1, null, 20)],
+    grammar: [grammar(1), { ...grammar(2), topicId: 2 }],
+    verbs: [verb(1), { ...verb(2), topicId: null }],
+  };
+
+  it("takes the chosen topics' items and the whole bank for distractors", () => {
+    const m = materialFor(bank, [2], 'test');
+    expect(m.words.map((w) => w.id)).toEqual([10, 11]);
+    expect(m.grammar.map((g) => g.id)).toEqual([2]);
+    expect(m.verbs).toEqual([]);
+    expect(m.bank).toHaveLength(6);
+    expect(m.related).toBeUndefined();
+  });
+
+  it('in Mixed, also every grammar item and verb (related tasks from any topic)', () => {
+    const m = materialFor(bank, [1], 'mixed');
+    expect(m.related?.grammar).toHaveLength(2);
+    expect(m.related?.verbs).toHaveLength(2);
+    expect(m.verbs.map((v) => v.id)).toEqual([1]);
+  });
+
+  it('builds the same session from the bank as from the hand-picked input', () => {
+    const progress: ProgressMap = new Map();
+    const common = { progress, today: TODAY, size: 10 } as const;
+    for (const mode of ['mixed', 'test', 'grammar'] as const) {
+      const a = buildSession({ ...materialFor(bank, [1], mode), ...common, mode, rng: seeded(9) });
+      const b = buildSession({
+        words: bank.words.filter((w) => w.topicId === 1),
+        grammar: [grammar(1)],
+        verbs: [verb(1)],
+        bank: bank.words,
+        ...(mode === 'mixed' ? { related: { grammar: bank.grammar, verbs: bank.verbs } } : {}),
+        ...common,
+        mode,
+        rng: seeded(9),
+      });
+      expect(a, mode).toEqual(b);
+    }
+  });
 });

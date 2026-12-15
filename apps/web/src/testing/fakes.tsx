@@ -79,6 +79,16 @@ export const fakeApi = (over: Partial<Api> = {}): Api => ({
   ),
   removeAdmin: vi.fn(() => Promise.resolve({ owner: 'ana@example.test', emails: [] })),
   signOut: vi.fn(() => Promise.resolve()),
+  sync: vi.fn(() =>
+    Promise.resolve({
+      materialsVersion: 1,
+      progressVersion: 0,
+      materials: { topics: [], words: [], grammar: [], verbs: [] },
+      progress: [],
+      all: { answers: 0, correct: 0 },
+      answersByDay: {},
+    }),
+  ),
   ...over,
 });
 

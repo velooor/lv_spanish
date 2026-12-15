@@ -194,4 +194,9 @@ export type Answer = z.infer<typeof answerSchema>;
 export const answersBodySchema = z.strictObject({
   today: daySchema,
   answers: z.array(answerSchema).min(1).max(100),
+  /** The Android app's batch id (R20): a batch sent again counts once. */
+  id: z
+    .string()
+    .regex(/^[\w-]{8,64}$/)
+    .optional(),
 });
