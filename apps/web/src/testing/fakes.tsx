@@ -5,6 +5,8 @@ import type { Kind } from '@lvs/domain';
 import { vi } from 'vitest';
 import { type Api, ApiContext, type Topic } from '../api.ts';
 import { type Auth, AuthContext, createAuth, TOKEN_KEY } from '../auth.ts';
+import { InstanceContext } from '../instance.ts';
+import { type Instance, INSTANCES } from '../instances.ts';
 import { type Platform, PlatformContext } from '../platform.ts';
 import { ToastProvider } from '../toast.tsx';
 
@@ -101,6 +103,7 @@ export const renderWith = (
   api: Api = fakeApi(),
   platform: Platform = fakePlatform(),
   auth: Auth = fakeAuth(platform),
+  instance: Instance = INSTANCES.spanish,
 ) => ({
   api,
   platform,
@@ -109,7 +112,9 @@ export const renderWith = (
     <AuthContext value={auth}>
       <ApiContext value={api}>
         <PlatformContext value={platform}>
-          <ToastProvider>{ui}</ToastProvider>
+          <InstanceContext value={instance}>
+            <ToastProvider>{ui}</ToastProvider>
+          </InstanceContext>
         </PlatformContext>
       </ApiContext>
     </AuthContext>,

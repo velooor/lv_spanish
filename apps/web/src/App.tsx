@@ -9,6 +9,7 @@ import { SignIn } from './screens/SignIn.tsx';
 import { Stats } from './screens/Stats.tsx';
 import { Train } from './screens/Train.tsx';
 import { ToastProvider } from './toast.tsx';
+import { useInstance } from './instance.ts';
 
 export const SCREENS = [
   { id: 'train', label: 'Учить', icon: '✦' },
@@ -24,6 +25,7 @@ const fromHash = (hash: string): ScreenId => {
 };
 
 export const App = () => {
+  const instance = useInstance();
   const signedIn = useSignedIn();
   const [screen, setScreen] = useState<ScreenId>(() => fromHash(window.location.hash));
   useEffect(() => {
@@ -48,8 +50,8 @@ export const App = () => {
       <div className="shell">
         <header className="topbar">
           <a className="brand" href="#/train">
-            <img src="/icon.svg" alt="" width={34} height={34} />
-            <span>Español en marcha</span>
+            <img src={instance.icon} alt="" width={34} height={34} />
+            <span>{instance.title}</span>
           </a>
         </header>
         {signedIn ? (

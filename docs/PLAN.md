@@ -85,10 +85,10 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Mixed brings a word's related tasks: its verb conjugation and the grammar gaps it fills, from any topic, and keeps a third of the session for grammar and verbs [R6] — 2026-12-15
 - [x] Accounts: Google sign-in (web button, Android account picker), progress and statistics per person, materials shared, the owner's email claims the earlier learning, sign-in only without a session [R17] — 2026-12-15; checked locally with the dev sign-in; production waits for the Google setup (OPEN_QUESTIONS Q9); `/privacy.html` added because Google requires it to publish
 - [x] Polish instance: the plan as ADR 0003 (proposed); auth reads its client id and owner from configuration, nothing Spanish-specific [backlog] — 2026-12-15
+- [x] Polish instance "Krok po kroku": one code base, two apps (own Worker `lv-polish`, D1 `lv_polish`, site, APK `dev.lvpolish.app`, users, materials); Polish prompts, schemas and verbs; Polish flag with the EU stars, Ł icon; CI deploys and releases both [R18, ADR 0003] — 2026-12-15; checked locally on a Polish Worker and a Polish debug APK; production needs OPEN_QUESTIONS Q10
 
 ## Backlog
 
-- **Polish instance** (user, 2026-12-15): the same code base deployed twice: own D1, Worker, web, APK, users, materials, title, background and icon. Plan: [ADR 0003](adr/0003-instances.md).
 - Offline mode (cache words, queue answers) [R0 says online only for now]
 - Typed answers (write the word, not only choose)
 - Full verb conjugation tables (fill all six forms)

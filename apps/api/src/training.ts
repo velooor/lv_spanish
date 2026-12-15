@@ -12,7 +12,7 @@ import {
   type Rng,
   type Session,
   type StatItem,
-  type Tense,
+  type Language,
   type Verb,
   type Word,
 } from '@lvs/domain';
@@ -76,7 +76,7 @@ const loadTasks = async (db: Q, topics: number[] | null) => {
     await db.all<GrammarRow>(`SELECT ${GRAMMAR_COLS} FROM grammar_items${where}`, ...args)
   ).map(({ options, ...g }): Grammar => ({ ...g, wrong: JSON.parse(options) as string[] }));
   const verbs = (await db.all<VerbRow>(`SELECT ${VERB_COLS} FROM verbs${where}`, ...args)).map(
-    (v): Verb => ({ ...v, tense: v.tense as Tense, forms: JSON.parse(v.forms) as string[] }),
+    (v): Verb => ({ ...v, tense: v.tense, forms: JSON.parse(v.forms) as string[] }),
   );
   return { grammar, verbs };
 };
@@ -86,6 +86,7 @@ export const createSession = async (
   query: { topics: number[]; mode: Mode; today: Day; size: number },
   rng: Rng,
   userId: number,
+  language: Language,
 ): Promise<Session> => {
   const t = query.topics;
   const words = await db.all<Word>(
@@ -105,6 +106,7 @@ export const createSession = async (
     bank,
     ...(related ? { related } : {}),
     progress: await loadProgress(db, userId),
+    language,
     mode: query.mode,
     today: query.today,
     size: query.size,

@@ -13,7 +13,7 @@ Android APK (WebView, API = production URL)   packages/domain (pure: schemas, SR
 
 - **`packages/domain`** — pure TypeScript, no I/O and no clock ("today" and a random function are passed in). Import schemas (zod, exported as JSON Schema), spaced repetition, session and match builders, distractors, verb forms. Used by both the Worker and the web app.
 - **`apps/api`** — the Worker. Validates every request with the domain schemas, reads and writes D1 through a small `Db` interface (the real D1 binding in production, `node:sqlite` in tests), and serves the web build from the same origin (`/` → SPA, `/api/*` → Hono).
-- **`apps/web`** — the single UI for web and Android (R0). On the web the API is the same origin; in the APK it is the production URL baked in at build time (`VITE_API_BASE`). Production: <https://lv-spanish.lv-api.workers.dev> (`apps/web/.env.android`; CI's repository variable `API_BASE` overrides it). The Android build goes to its own `dist-android/`, so `dist/` (the same-origin web build) is never pointed at production. It shares the Cloudflare account (and its free-plan limits) with lv_banking, but nothing else: Worker `lv-spanish` vs `lv-banking`, separate D1 databases, local preview port 8788 vs 8787. `Capacitor.isNativePlatform()` shows the Android-only Upgrade button (the one deviation, REQUIREMENTS).
+- **`apps/web`** — the single UI for web and Android (R0). On the web the API is the same origin; in the APK it is its instance's production Worker (`apiBase` in `src/instances.ts`; `VITE_API_BASE` overrides it). Production: <https://lv-spanish.lv-api.workers.dev> and, for the Polish app, <https://lv-polish.lv-api.workers.dev> (R18, below). The Android build goes to its own `dist-android/`, so `dist/` (the same-origin web build) is never pointed at production. It shares the Cloudflare account (and its free-plan limits) with lv_banking, but nothing else: Worker `lv-spanish` vs `lv-banking`, separate D1 databases, local preview port 8788 vs 8787. `Capacitor.isNativePlatform()` shows the Android-only Upgrade button (the one deviation, REQUIREMENTS).
 - **Outside calls from the app**: only two. Settings in the Android app asks GitHub's public API for the latest release (`api.github.com/repos/velooor/lv_spanish/releases/latest`, no token; `src/version.ts`, R12). Pronunciation uses the device's own speech, not a web service (R16).
 - Online only: every answer is posted at once; nothing is cached on the device except the topic choice and mode (`localStorage`).
 
@@ -42,6 +42,23 @@ Android APK (WebView, API = production URL)   packages/domain (pure: schemas, SR
 - **Scope:** materials are shared; `progress` and `answers` are filtered and written by `user_id`.
 - **Local and e2e:** `wrangler dev --var DEV_LOGIN:1` enables `POST /api/auth/dev` (email only). Local web builds have no Google client id, so the sign-in screen shows an email form instead. Production never sets `DEV_LOGIN` (the route answers 404).
 - **Configuration:** repository variable `GOOGLE_WEB_CLIENT_ID` (web build, APK, Worker var `GOOGLE_CLIENT_ID`) and secret `OWNER_EMAIL` (Worker secret). The deploy job stops before deploying when either is missing.
+
+## Instances (R18, ADR 0003)
+
+One code base, one app per learned language: **Español en marcha** (`spanish`, the default) and **Krok po kroku** (`polish`).
+
+| What                   | Spanish                        | Polish                                           |
+| ---------------------- | ------------------------------ | ------------------------------------------------ |
+| Web build              | `npm run build -w @lvs/web`    | `VITE_INSTANCE=polish npm run build -w @lvs/web` |
+| Worker (wrangler)      | `lv-spanish` (top level)       | `lv-polish` (`--env polish`)                     |
+| D1                     | `lv_spanish`                   | `lv_polish`                                      |
+| `LANGUAGE` var         | `es`                           | `pl`                                             |
+| Android flavor, app id | `spanish`, `dev.lvspanish.app` | `polish`, `dev.lvpolish.app`                     |
+| APK in each release    | `lv-espanol.apk`               | `lv-polski.apk`                                  |
+
+- **Domain:** `language.ts` holds what differs in the learning rules (persons, tenses, articles, regular-form guess, phrases, speech locale). Import and JSON schemas, default prompts and `buildSession` take a `Language`; the Worker passes `languageFor(env.LANGUAGE)` (an unknown code fails loudly), the web app `languageFor(instance.language)`.
+- **Polish import shape:** words come as `{ "pl", "ru", "note"? }` and are stored in the `es` column like every word (column names mean "the learned language"); verbs have `forms` keyed `ja, ty, on, my, wy, oni` and the tenses `terazniejszy`, `przeszly`, `przyszly`. The web app checks a paste with the same schema and sends the items to the server as pasted.
+- **Web:** `instances.ts` (plain data, also read by `vite.config.ts`) → `InstanceContext` (`instance.ts`: `useInstance`, `useLanguage`). `index.html` gets the title, icon and `data-instance` at build time.
 
 ## Spaced repetition
 
@@ -73,4 +90,5 @@ On `GET /api/prompts` and `GET /api/schemas` the Worker inserts missing prompts 
 ## Build and run
 
 - Local: `npm run preview` (root) builds the web app and runs `wrangler dev` on <http://localhost:8788> with a local D1 (migrations applied first). The Stop hook (re)starts it ([WORKFLOW §9](WORKFLOW.md#9-push-rules)).
+- Local Polish app (R18): `VITE_INSTANCE=polish npm run build -w @lvs/web`, then in `apps/api`: `npx wrangler d1 migrations apply DB --local --env polish --persist-to <dir>` and `npx wrangler dev --local --env polish --port 8789 --var DEV_LOGIN:1 --persist-to <dir>`. A separate `--persist-to` keeps it off the Spanish preview's local state (TROUBLESHOOTING). Both previews serve `apps/web/dist`, so rebuild Spanish afterwards. Android: `VITE_INSTANCE=polish npm run android -w @lvs/web`, then pick the `polishDebug` variant in Android Studio.
 - CI/CD and releases: [WORKFLOW §10](WORKFLOW.md#10-cicd-githubworkflowsciyml-pinned-by-toolsreposrccitestts).

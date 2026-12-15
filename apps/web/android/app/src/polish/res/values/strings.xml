@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Krok po kroku (ADR 0003): the Polish app's names; everything else comes from src/main. -->
+<resources>
+    <string name="app_name">Krok po kroku</string>
+    <string name="title_activity_main">Krok po kroku</string>
+</resources>

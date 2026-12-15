@@ -4,6 +4,7 @@ import { Options } from './Options.tsx';
 import { LearnCard } from './LearnCard.tsx';
 import { MatchRound } from './MatchRound.tsx';
 import { Speak } from './Speak.tsx';
+import { useLanguage } from '../instance.ts';
 
 interface Props {
   exercise: Exercise;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
+  const language = useLanguage();
   const one = (correct: boolean) => {
     if (e.type !== 'learn' && e.type !== 'match')
       onAnswers([{ kind: e.kind, itemId: e.itemId, direction: e.direction, correct }]);
@@ -25,12 +27,12 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
       return (
         <section className="card" aria-label="Выберите перевод">
           <div className="kicker">
-            {e.direction === 'es-ru' ? 'Как перевести?' : '¿Cómo se dice?'}
+            {e.direction === 'es-ru' ? 'Как перевести?' : language.phrases.howDoYouSay}
           </div>
           <div className="word-row">
             <div
               className={`word ${e.direction === 'ru-es' ? 'ru' : ''}`}
-              lang={e.direction === 'es-ru' ? 'es' : 'ru'}
+              lang={e.direction === 'es-ru' ? language.code : 'ru'}
             >
               {e.prompt}
             </div>
@@ -41,7 +43,7 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
             answer={e.answer}
             onResult={one}
             onNext={onNext}
-            lang={e.direction === 'es-ru' ? 'ru' : 'es'}
+            lang={e.direction === 'es-ru' ? 'ru' : language.code}
             after={
               <>
                 {e.direction === 'ru-es' && <Speak text={e.answer} />}
@@ -55,7 +57,7 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
       return (
         <section className="card" aria-label="Вставьте пропуск">
           <div className="kicker">Вставьте слово</div>
-          <p className="sentence" lang="es">
+          <p className="sentence" lang={language.code}>
             {e.before}
             <span className="gap">…</span>
             {e.after}
@@ -65,7 +67,7 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
             answer={e.answer}
             onResult={one}
             onNext={onNext}
-            lang="es"
+            lang={language.code}
             after={
               <>
                 <Speak text={`${e.before}${e.answer}${e.after}`} />
@@ -82,7 +84,7 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
           <div className="kicker">
             {e.tense} · {e.ru}
           </div>
-          <div className="word" lang="es">
+          <div className="word" lang={language.code}>
             {e.person} <span className="muted">({e.infinitive})</span>
           </div>
           <Options
@@ -90,7 +92,7 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
             answer={e.answer}
             onResult={one}
             onNext={onNext}
-            lang="es"
+            lang={language.code}
             after={<Speak text={`${e.person} ${e.answer}`} />}
           />
         </section>

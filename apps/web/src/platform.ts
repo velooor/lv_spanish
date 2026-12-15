@@ -5,9 +5,12 @@ import { createContext, useContext } from 'react';
 import { nativeGoogleSignIn, webGoogleSignIn } from './google.ts';
 import { fetchLatestTag } from './version.ts';
 
-/** The newest APK itself (R12): GitHub redirects it to the latest release's asset (ci.yml `release`). */
-export const LATEST_APK_URL =
-  'https://github.com/velooor/lv_spanish/releases/latest/download/lv-espanol.apk';
+/**
+ * The newest APK of an instance (R12): GitHub redirects it to the latest release's asset of that
+ * name (ci.yml `release` holds one APK per instance).
+ */
+export const latestApkUrl = (apk: string): string =>
+  `https://github.com/velooor/lv_spanish/releases/latest/download/${apk}`;
 
 export interface Platform {
   /** The learner's local date, YYYY-MM-DD. */
@@ -25,27 +28,30 @@ export interface Platform {
    * Absent in local builds without a client id (they sign in with the dev form).
    */
   googleSignIn?: (target: HTMLElement | null) => Promise<string>;
-  /** Says Spanish text aloud (pronunciation); absent where the device has no speech. */
+  /** Says text in the learned language aloud (R16); absent where the device has no speech. */
   speak?: (text: string) => void;
 }
 
 /**
- * Speech in Spanish: the native text-to-speech in the Android app (its WebView has no speech of
+ * Speech in the learned language (`locale`, e.g. es-ES, pl-PL): the native text-to-speech in the Android app (its WebView has no speech of
  * its own), the browser's speechSynthesis on the web. Slightly slow, for a learner.
  */
-export const speaker = (native: boolean): ((text: string) => void) | undefined => {
+export const speaker = (
+  native: boolean,
+  locale = 'es-ES',
+): ((text: string) => void) | undefined => {
   if (native)
     return (text) => {
-      TextToSpeech.speak({ text, lang: 'es-ES', rate: 0.9 }).catch(() => undefined);
+      TextToSpeech.speak({ text, lang: locale, rate: 0.9 }).catch(() => undefined);
     };
   if (typeof window.speechSynthesis === 'undefined') return undefined;
   return (text) => {
     const synth = window.speechSynthesis;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-ES';
+    u.lang = locale;
     u.rate = 0.9;
-    const voice = synth.getVoices().find((v) => v.lang.startsWith('es'));
+    const voice = synth.getVoices().find((v) => v.lang.startsWith(locale.slice(0, 2)));
     if (voice) u.voice = voice;
     synth.speak(u);
   };
@@ -57,9 +63,9 @@ export const localDay = (d: Date): string =>
 
 const copyText = (text: string): Promise<void> => navigator.clipboard.writeText(text);
 
-export const browserPlatform = (): Platform => {
+export const browserPlatform = (locale = 'es-ES'): Platform => {
   const native = Capacitor.isNativePlatform();
-  const speak = speaker(native);
+  const speak = speaker(native, locale);
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const googleSignIn = clientId
     ? native

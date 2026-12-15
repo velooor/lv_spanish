@@ -4,7 +4,9 @@ name: CI
 # check (format, lint, typecheck, tests + coverage gates, build) → e2e (browser smoke on a local
 # Worker + D1) → android (APK) and, on PRs, the AI review. On every push to main (a merge):
 # deploy (D1 migrations + Worker) and release (signed APK as a GitHub Release), user's rule
-# 2026-12-14. Pinned by tools/repo/src/ci.test.ts; docs/WORKFLOW.md § CI/CD describes it.
+# 2026-12-14. Two apps from one code base (ADR 0003): android and deploy run once per instance
+# (spanish, polish), and each release holds both APKs. Pinned by tools/repo/src/ci.test.ts;
+# docs/WORKFLOW.md § CI/CD describes it.
 on:
   # Feature branches are checked through their pull request only, so a commit is checked once.
   push:
@@ -74,17 +76,24 @@ jobs:
           retention-days: 14
 
   android:
-    # A newer push to the same branch cancels this job (per job; main never cancels).
+    # A newer push to the same branch cancels this job (per job and instance; main never cancels).
     concurrency:
-      group: ci-android-${{ github.ref }}
+      group: ci-android-${{ matrix.instance }}-${{ github.ref }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     needs: check
     if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","android"]'), inputs.job)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One APK per instance (ADR 0003): the web build for it, then its Gradle product flavor.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { instance: spanish, flavor: Spanish, apk: lv-espanol.apk }
+          - { instance: polish, flavor: Polish, apk: lv-polski.apk }
     env:
-      # The APK calls the production Worker (docs/ARCHITECTURE.md; OPEN_QUESTIONS Q4).
-      VITE_API_BASE: ${{ vars.API_BASE || 'https://lv-spanish.lv-api.workers.dev' }}
+      # The app (apps/web/src/instances.ts); the APK calls that instance's production Worker.
+      VITE_INSTANCE: ${{ matrix.instance }}
       VITE_APP_VERSION: 1.${{ github.run_number }}
       # Google sign-in in the app (R17; OPEN_QUESTIONS Q9): the OAuth web client id.
       VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -94,6 +103,9 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      FLAVOR: ${{ matrix.flavor }}
+      INSTANCE: ${{ matrix.instance }}
+      APK: ${{ matrix.apk }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -114,16 +126,16 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
-            ./gradlew --no-daemon assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/lv-espanol.apk"
+            ./gradlew --no-daemon "assemble${FLAVOR}Release"
+            cp "app/build/outputs/apk/$INSTANCE/release/app-$INSTANCE-release.apk" "$GITHUB_WORKSPACE/$APK"
           else
-            ./gradlew --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/lv-espanol.apk"
+            ./gradlew --no-daemon "assemble${FLAVOR}Debug"
+            cp "app/build/outputs/apk/$INSTANCE/debug/app-$INSTANCE-debug.apk" "$GITHUB_WORKSPACE/$APK"
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: apk
-          path: lv-espanol.apk
+          name: apk-${{ matrix.instance }}
+          path: ${{ matrix.apk }}
           retention-days: 14
 
   ai-review:
@@ -168,16 +180,23 @@ jobs:
   deploy:
     # Production on every merge to main (user's rule, 2026-12-14); never cancelled.
     concurrency:
-      group: deploy-production
+      group: deploy-production-${{ matrix.instance }}
       cancel-in-progress: false
     needs: [check, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Each instance has its own Worker and D1 (apps/api/wrangler.jsonc: top level, env.polish).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { instance: spanish, wrangler_env: '', url: 'https://lv-spanish.lv-api.workers.dev' }
+          - { instance: polish, wrangler_env: polish, url: 'https://lv-polish.lv-api.workers.dev' }
     # Listed under the repository's Deployments, linked to the live site (user, 2026-12-14).
     environment:
       name: production
-      url: ${{ vars.API_BASE || 'https://lv-spanish.lv-api.workers.dev' }}
+      url: ${{ matrix.url }}
     # Runs only where the Cloudflare secrets exist (OPEN_QUESTIONS Q4).
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -186,6 +205,7 @@ jobs:
       # not in the public repo) that takes the learning done before accounts existed.
       GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      WRANGLER_ENV: ${{ matrix.wrangler_env }}
     steps:
       # Without a client id nobody could sign in, so production keeps the old version instead.
       - name: Require the Google sign-in settings
@@ -206,12 +226,17 @@ jobs:
         env:
           VITE_APP_VERSION: 1.${{ github.run_number }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
-      - run: npm run deploy -w @lvs/api -- --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"
-        if: env.CLOUDFLARE_API_TOKEN != ''
-      - name: Owner email as a Worker secret
+          VITE_INSTANCE: ${{ matrix.instance }}
+      # D1 migrations, the Worker with the web build, then the owner email as a Worker secret.
+      - name: Deploy the instance
         if: env.CLOUDFLARE_API_TOKEN != ''
         working-directory: apps/api
-        run: printf '%s' "$OWNER_EMAIL" | npx wrangler secret put OWNER_EMAIL
+        run: |
+          ENV_ARGS=()
+          if [ -n "$WRANGLER_ENV" ]; then ENV_ARGS=(--env "$WRANGLER_ENV"); fi
+          npx wrangler d1 migrations apply DB --remote "${ENV_ARGS[@]}"
+          npx wrangler deploy "${ENV_ARGS[@]}" --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"
+          printf '%s' "$OWNER_EMAIL" | npx wrangler secret put OWNER_EMAIL "${ENV_ARGS[@]}"
 
   release:
     # A new APK release on every merge to main (R12, R13), after the deploy it talks to.
@@ -225,13 +250,16 @@ jobs:
       SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      # Both APKs (apk-spanish, apk-polish) into one folder.
       - uses: actions/download-artifact@v4
         if: env.SIGNED == 'true'
         with:
-          name: apk
+          pattern: apk-*
+          merge-multiple: true
+      # Each app's Upgrade button downloads its own APK from the latest release (platform.ts).
       - name: Publish the release
         if: env.SIGNED == 'true'
         run: |
-          gh release create "v1.${{ github.run_number }}" lv-espanol.apk \
+          gh release create "v1.${{ github.run_number }}" lv-espanol.apk lv-polski.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Español en marcha 1.${{ github.run_number }}" --notes "Built from ${GITHUB_SHA::7}." --latest
+            --title "1.${{ github.run_number }}: Español en marcha, Krok po kroku" --notes "Built from ${GITHUB_SHA::7}." --latest

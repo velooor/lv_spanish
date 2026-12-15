@@ -29,7 +29,11 @@ describe('CI pipeline', () => {
   it('cancels older checks per job, never on main', () => {
     expect(CI.slice(0, CI.indexOf('\njobs:'))).not.toContain('concurrency:');
     for (const name of ['check', 'e2e', 'android', 'ai-review']) {
-      expect(job(name)).toContain(`group: ci-${name}-\${{ github.ref }}`);
+      expect(job(name)).toMatch(
+        new RegExp(
+          `group: ci-${name}-(\\$\\{\\{ matrix\\.instance \\}\\}-)?\\$\\{\\{ github\\.ref \\}\\}`,
+        ),
+      );
       expect(job(name)).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
     }
   });
@@ -54,8 +58,8 @@ describe('CI pipeline', () => {
     expect(job('e2e')).toContain('needs: check');
     expect(job('e2e')).toContain('npm run e2e -w @lvs/web');
     expect(job('android')).toContain('needs: check');
-    expect(job('android')).toContain('assembleRelease');
-    expect(job('android')).toContain('path: lv-espanol.apk');
+    expect(job('android')).toContain('assemble${FLAVOR}Release');
+    expect(job('android')).toContain('path: ${{ matrix.apk }}');
   });
 
   it('deploys and releases on every merge to main only (user rule, 2026-12-14)', () => {
@@ -64,23 +68,44 @@ describe('CI pipeline', () => {
     expect(job('deploy')).toContain('needs: [check, e2e]');
     // Shown under the repository's Deployments with the live URL (user, 2026-12-14).
     expect(job('deploy')).toContain('environment:\n      name: production');
-    expect(job('deploy')).toContain('npm run deploy -w @lvs/api');
+    expect(job('deploy')).toContain(
+      'npx wrangler d1 migrations apply DB --remote "${ENV_ARGS[@]}"',
+    );
+    expect(job('deploy')).toContain('npx wrangler deploy "${ENV_ARGS[@]}"');
     // Accounts (R17): the client id reaches the web build, the APK and the Worker; the owner email
     // is a secret; without them the deploy stops before touching production.
     expect(job('deploy')).toContain('Require the Google sign-in settings');
     expect(job('deploy')).toContain('--var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"');
     expect(job('deploy')).toContain('VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}');
-    expect(job('deploy')).toContain('wrangler secret put OWNER_EMAIL');
+    expect(job('deploy')).toContain('wrangler secret put OWNER_EMAIL "${ENV_ARGS[@]}"');
     expect(job('deploy')).toContain('OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}');
     expect(job('android')).toContain('VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}');
     expect(job('deploy')).toContain('cancel-in-progress: false');
     expect(job('release')).toContain(onMain);
     expect(job('release')).toContain('needs: [android, deploy]');
-    // The app's Upgrade button downloads releases/latest/download/lv-espanol.apk (platform.ts).
+    // Each app's Upgrade button downloads releases/latest/download/<its apk> (platform.ts).
     expect(job('release')).toContain(
-      'gh release create "v1.${{ github.run_number }}" lv-espanol.apk',
+      'gh release create "v1.${{ github.run_number }}" lv-espanol.apk lv-polski.apk',
     );
+    expect(job('release')).toContain('pattern: apk-*');
     expect(job('release')).toContain('gh release create');
     expect(job('release')).toContain('contents: write');
+  });
+
+  it('builds, deploys and releases both apps from one code base (ADR 0003, user 2026-12-15)', () => {
+    for (const name of ['android', 'deploy']) {
+      expect(job(name)).toContain('fail-fast: false');
+      expect(job(name)).toContain('instance: spanish');
+      expect(job(name)).toContain('instance: polish');
+    }
+    expect(job('android')).toContain('{ instance: spanish, flavor: Spanish, apk: lv-espanol.apk }');
+    expect(job('android')).toContain('{ instance: polish, flavor: Polish, apk: lv-polski.apk }');
+    expect(job('android')).toContain('VITE_INSTANCE: ${{ matrix.instance }}');
+    expect(job('android')).toContain('name: apk-${{ matrix.instance }}');
+    expect(job('deploy')).toContain('wrangler_env: polish');
+    expect(job('deploy')).toContain('VITE_INSTANCE: ${{ matrix.instance }}');
+    expect(job('deploy')).toContain('group: deploy-production-${{ matrix.instance }}');
+    // A matrix job's concurrency group names the instance, or one leg would cancel the other.
+    expect(job('android')).toContain('group: ci-android-${{ matrix.instance }}-${{ github.ref }}');
   });
 });

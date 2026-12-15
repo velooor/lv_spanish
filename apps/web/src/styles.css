@@ -24,6 +24,14 @@
   --radius: 14px;
   --radius-hero: 28px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* The flag layer of the background (below), per instance. */
+  --flag: url('/bg-flag.avif') 12% center / cover no-repeat #3a0a10;
+}
+/* Krok po kroku (ADR 0003; user, 2026-12-15: the Polish flag with the EU stars, as in the Spanish
+   app): the same design; the flag is Poland's (public/pl/bg-flag.svg), its red a little cooler. */
+:root[data-instance='polish'] {
+  --rojo: #ff4766;
+  --flag: url('/pl/bg-flag.svg') 20% center / cover no-repeat #5a0a1c;
 }
 
 /* A state colour drives glow and corner light; it always comes with words too. */
@@ -70,7 +78,7 @@ body::before {
     url('/bg-stars.svg') no-repeat right calc(var(--ring) * -1.716) top
       calc(40vh - var(--ring) * 1.316) / calc(var(--ring) * 2.632) auto,
     linear-gradient(to right, transparent 25%, rgb(0 51 153 / 0.85) 62%, #003399 85%),
-    url('/bg-flag.avif') 12% center / cover no-repeat #3a0a10;
+    var(--flag);
 }
 
 h1,
@@ -95,7 +103,8 @@ p {
 a {
   color: inherit;
 }
-[lang='es'] {
+[lang='es'],
+[lang='pl'] {
   font-family: var(--font-display);
 }
 
@@ -583,8 +592,8 @@ a {
     background 0.2s,
     box-shadow 0.3s;
 }
-.option[lang='es'],
-.options[lang='es'] .option {
+.option:is([lang='es'], [lang='pl']),
+.options:is([lang='es'], [lang='pl']) .option {
   font: 600 1.15rem var(--font-display);
 }
 .option:hover:not(:disabled) {

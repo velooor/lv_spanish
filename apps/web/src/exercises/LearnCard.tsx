@@ -3,8 +3,10 @@ import type { LearnExercise } from '@lvs/domain';
 import { useState } from 'react';
 import { isGo, useKeys } from '../keys.ts';
 import { Speak } from './Speak.tsx';
+import { useLanguage } from '../instance.ts';
 
 export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () => void }) => {
+  const language = useLanguage();
   const [flipped, setFlipped] = useState(false);
   // Keyboard (R15): Space flips, Enter goes on.
   useKeys((e) => {
@@ -29,7 +31,7 @@ export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () =>
         <span className="flip-inner">
           <span className="card face front">
             <span className="kicker">Новое слово</span>
-            <span className="word" lang="es">
+            <span className="word" lang={language.code}>
               {card.es}
             </span>
             <span className="note">
@@ -37,7 +39,7 @@ export const LearnCard = ({ card, onNext }: { card: LearnExercise; onNext: () =>
             </span>
           </span>
           <span className="card face back" aria-hidden={!flipped}>
-            <span className="kicker" lang="es">
+            <span className="kicker" lang={language.code}>
               {card.es}
             </span>
             <span className="word ru">{card.ru}</span>

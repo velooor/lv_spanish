@@ -1,8 +1,9 @@
 /** Paste AI JSON → check → preview (duplicates skipped) → save (R2). */
-import { type Issue, type Kind, parseImport } from '@lvs/domain';
+import { type Issue, type Kind, type Language, parseImport, SPANISH } from '@lvs/domain';
 import { useState } from 'react';
 import { type Api, ApiError, type ImportResult, type Topic, useApi } from '../api.ts';
 import { KIND_LABELS, KindPills } from './KindPills.tsx';
+import { useLanguage } from '../instance.ts';
 import { useAction } from './useAction.ts';
 
 type Checked = { issues: Issue[] } | { items: unknown[]; result: ImportResult };
@@ -13,11 +14,16 @@ export const checkImport = async (
   kind: Kind,
   topic: number,
   text: string,
+  lang: Language = SPANISH,
 ): Promise<Checked> => {
-  const parsed = parseImport(kind, text);
+  const parsed = parseImport(kind, text, lang);
   if (!parsed.ok) return { issues: parsed.issues };
+  // The server checks the items again against the same schema, so it gets them as pasted (a
+  // Polish word is "pl" there; parsing renames it).
+  const data: unknown = JSON.parse(text);
+  const items = (Array.isArray(data) ? data : (data as { items: unknown[] }).items) as unknown[];
   try {
-    return { items: parsed.value, result: await api.importItems(kind, topic, parsed.value, true) };
+    return { items, result: await api.importItems(kind, topic, items, true) };
   } catch (e) {
     return {
       issues:
@@ -30,6 +36,7 @@ export const checkImport = async (
 
 export const ImportPanel = ({ topics, onSaved }: { topics: Topic[]; onSaved: () => void }) => {
   const api = useApi();
+  const language = useLanguage();
   const { busy, run } = useAction();
   const [topicId, setTopicId] = useState<number | null>(null);
   const [kind, setKind] = useState<Kind>('words');
@@ -45,7 +52,7 @@ export const ImportPanel = ({ topics, onSaved }: { topics: Topic[]; onSaved: () 
   const check = async () => {
     reset();
     if (topic === undefined) return;
-    const r = await checkImport(api, kind, topic, text);
+    const r = await checkImport(api, kind, topic, text, language);
     if ('issues' in r) setIssues(r.issues);
     else setPreview(r);
   };
@@ -126,28 +133,31 @@ export const ImportPanel = ({ topics, onSaved }: { topics: Topic[]; onSaved: () 
   );
 };
 
-const Preview = ({ result }: { result: ImportResult }) => (
-  <div aria-label="Предпросмотр">
-    <p>
-      Будет добавлено: <b>{result.added}</b>
-      {result.duplicates.length > 0 && (
-        <span className="muted"> · уже есть, пропущу: {result.duplicates.length}</span>
-      )}
-    </p>
-    <ul className="list">
-      {result.items.slice(0, 50).map((l) => (
-        <li key={l} lang="es">
-          {l}
-        </li>
-      ))}
-      {result.duplicates.slice(0, 20).map((l) => (
-        <li key={`dup:${l}`} className="muted" lang="es">
-          {l} — повтор
-        </li>
-      ))}
-    </ul>
-  </div>
-);
+const Preview = ({ result }: { result: ImportResult }) => {
+  const language = useLanguage();
+  return (
+    <div aria-label="Предпросмотр">
+      <p>
+        Будет добавлено: <b>{result.added}</b>
+        {result.duplicates.length > 0 && (
+          <span className="muted"> · уже есть, пропущу: {result.duplicates.length}</span>
+        )}
+      </p>
+      <ul className="list">
+        {result.items.slice(0, 50).map((l) => (
+          <li key={l} lang={language.code}>
+            {l}
+          </li>
+        ))}
+        {result.duplicates.slice(0, 20).map((l) => (
+          <li key={`dup:${l}`} className="muted" lang={language.code}>
+            {l} — повтор
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
 
 export const IssueList = ({ issues }: { issues: Issue[] }) =>
   issues.length === 0 ? null : (

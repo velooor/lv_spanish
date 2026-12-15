@@ -6,12 +6,12 @@ import {
   itemLabel,
   type Kind,
   KINDS,
-  DEFAULT_PROMPTS,
+  defaultPrompts,
   jsonSchemaFor,
+  type Language,
   type VerbItem,
   type WordItem,
-  PERSONS,
-  PREVIOUS_PROMPTS,
+  previousPrompts,
   toIssues,
 } from '@lvs/domain';
 import { HttpError } from './errors.ts';
@@ -159,7 +159,7 @@ const IMPORTS: Record<
     /** The key fields of every stored item, in the order of `key`. */
     stored: string;
     key: (i: AnyItem) => string[];
-    insert: (db: Q, i: AnyItem, topic: number) => D1Statement;
+    insert: (db: Q, i: AnyItem, topic: number, lang: Language) => D1Statement;
   }
 > = {
   words: {
@@ -195,7 +195,7 @@ const IMPORTS: Record<
   verbs: {
     stored: 'SELECT infinitive AS a, tense AS b FROM verbs',
     key: (i) => [(i as VerbItem).infinitive, (i as VerbItem).tense],
-    insert: (db, i, t) => {
+    insert: (db, i, t, lang) => {
       const v = i as VerbItem;
       return db.stmt(
         'INSERT INTO verbs (topic_id, infinitive, ru, tense, forms) VALUES (?, ?, ?, ?, ?)',
@@ -203,7 +203,7 @@ const IMPORTS: Record<
         v.infinitive,
         v.ru,
         v.tense,
-        JSON.stringify(PERSONS.map((p) => v.forms[p])),
+        JSON.stringify(lang.persons.map((p) => v.forms[p])),
       );
     },
   },
@@ -220,9 +220,10 @@ export const importItems = async (
   db: Q,
   kind: Kind,
   body: { topicId: number; items: unknown[]; dryRun?: boolean | undefined },
+  lang: Language,
 ): Promise<ImportResult> => {
   await getTopic(db, body.topicId);
-  const parsed = importFileSchema(kind).safeParse({ items: body.items });
+  const parsed = importFileSchema(kind, lang).safeParse({ items: body.items });
   if (!parsed.success)
     throw new HttpError(400, 'The JSON does not match the schema', toIssues(parsed.error));
   const spec = IMPORTS[kind];
@@ -238,7 +239,8 @@ export const importItems = async (
     else fresh.push(item);
     seen.add(k);
   }
-  if (body.dryRun !== true) await db.batch(fresh.map((i) => spec.insert(db, i, body.topicId)));
+  if (body.dryRun !== true)
+    await db.batch(fresh.map((i) => spec.insert(db, i, body.topicId, lang)));
   return { added: fresh.length, items: fresh.map((i) => itemLabel(kind, i)), duplicates };
 };
 
@@ -248,14 +250,15 @@ export const isKind = (s: string): s is Kind => (KINDS as readonly string[]).inc
  * Missing prompts are seeded from the domain defaults, and an untouched earlier default is upgraded
  * to the current one; learner edits are kept.
  */
-export const listPrompts = async (db: Q) => {
+export const listPrompts = async (db: Q, lang: Language) => {
+  const defaults = defaultPrompts(lang);
   await db.batch(
     KINDS.flatMap((k) => [
-      db.stmt('INSERT OR IGNORE INTO prompts (kind, text) VALUES (?, ?)', k, DEFAULT_PROMPTS[k]),
-      ...PREVIOUS_PROMPTS[k].map((old) =>
+      db.stmt('INSERT OR IGNORE INTO prompts (kind, text) VALUES (?, ?)', k, defaults[k]),
+      ...previousPrompts(lang)[k].map((old) =>
         db.stmt(
           "UPDATE prompts SET text = ?, updated_at = datetime('now') WHERE kind = ? AND text = ?",
-          DEFAULT_PROMPTS[k],
+          defaults[k],
           k,
           old,
         ),
@@ -267,28 +270,32 @@ export const listPrompts = async (db: Q) => {
   );
 };
 
-export const savePrompt = async (db: Q, kind: Kind, text: string) => {
+export const savePrompt = async (db: Q, kind: Kind, text: string, lang: Language) => {
   await db.run(
     `INSERT INTO prompts (kind, text, updated_at) VALUES (?, ?, datetime('now'))
      ON CONFLICT(kind) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`,
     kind,
     text,
   );
-  return (await listPrompts(db)).find((p) => p.kind === kind);
+  return (await listPrompts(db, lang)).find((p) => p.kind === kind);
 };
 
 /** The stored copy is rewritten whenever the code's schema differs (R3). */
-export const listSchemas = async (db: Q) => {
+export const listSchemas = async (db: Q, lang: Language) => {
   const stored = new Map(
     (await db.all<{ kind: Kind; json: string }>('SELECT kind, json FROM schemas')).map((r) => [
       r.kind,
       r.json,
     ]),
   );
-  const stale = KINDS.filter((k) => stored.get(k) !== jsonSchemaFor(k));
+  const stale = KINDS.filter((k) => stored.get(k) !== jsonSchemaFor(k, lang));
   await db.batch(
     stale.map((k) =>
-      db.stmt('INSERT OR REPLACE INTO schemas (kind, json) VALUES (?, ?)', k, jsonSchemaFor(k)),
+      db.stmt(
+        'INSERT OR REPLACE INTO schemas (kind, json) VALUES (?, ?)',
+        k,
+        jsonSchemaFor(k, lang),
+      ),
     ),
   );
   return db.all<{ kind: Kind; json: string }>('SELECT kind, json FROM schemas ORDER BY kind');

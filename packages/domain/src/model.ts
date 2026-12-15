@@ -1,7 +1,6 @@
 /** Stored items as the API returns them, and the progress key (docs/ARCHITECTURE.md § Database). */
 import type { ItemKind } from './schemas.ts';
 import type { ReviewState } from './srs.ts';
-import type { Tense } from './verbs.ts';
 
 export interface Word {
   id: number;
@@ -26,8 +25,9 @@ export interface Verb {
   topicId: number | null;
   infinitive: string;
   ru: string;
-  tense: Tense;
-  /** Six forms, yo … ellos. */
+  /** One of the language's tenses (`Language.tenses`). */
+  tense: string;
+  /** Six forms in the language's person order (yo … ellos, ja … oni). */
   forms: string[];
 }
 
