@@ -94,6 +94,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Topic picker: number keys and their badges only when there are at most 9 topics; a longer list has none (user, 2026-12-15) [R15] — 2026-12-15
 - [x] All topics are trained by default, until the learner picks topics (user, 2026-12-15) [R5] — 2026-12-15
 - [x] #13 and #14 reached main through one PR (they had merged into their stack branches); the merge guard now blocks PRs with a base other than main [WORKFLOW §9] — 2026-12-15
+- [x] Sessions over a big bank no longer hit the Worker's CPU limit (HTTP 503 on the Polish app with all topics): build only what the session needs, sampled distractors, indexed related tasks, each table read once [R5, R6] — 2026-12-15; Mixed with 20 topics 400 → 2 ms in the domain, 0.45 → 0.04 s on the local Worker
 
 ## Backlog
 

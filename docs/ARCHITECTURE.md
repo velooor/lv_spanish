@@ -81,6 +81,7 @@ Pure functions in `packages/domain/src/srs.ts` (R7):
 - **match**: `match` rounds of 5 pairs, direction alternating.
 - **grammar** / **verbs**: only that kind.
 - **Nothing due**: the session falls back to practice (not-due items, soonest due first); the UI says "All caught up — practising".
+- **Cost** (2026-12-15, after HTTP 503 "Worker exceeded CPU time limit" on the Polish bank of ~940 words): the free Workers plan allows about 10 ms of CPU per request, so a session builds exercises only until it is full (`size`), never one per candidate. Distractors are sampled from pools over `SAMPLE_FROM` (64), not shuffled whole. Mixed links words to verbs and grammar through `relatedIndex` (normalised once per session). The Worker reads the words table once (the topics' words are filtered from the bank), and in Mixed the grammar and verbs once. A big-bank test in `session.test.ts` counts the random calls to keep it so.
 - Options: 4, exactly one correct; distractors from the same topic, then the whole bank, never equal to the answer text. Verb distractors: other persons' forms plus a regularised form (`regularForm`, for presente, indefinido, imperfecto and futuro).
 
 ## Seeding

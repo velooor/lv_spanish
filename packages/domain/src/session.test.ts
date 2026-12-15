@@ -256,3 +256,46 @@ describe('buildSession — learn and match', () => {
     expect(run('match', { words: words(1), bank: words(1) }).exercises).toEqual([]);
   });
 });
+
+describe('buildSession — a big bank (Polish production, 2026-12-15)', () => {
+  // A session over hundreds of words ran the Worker out of CPU (HTTP 503): every word got an
+  // exercise and a shuffle of the whole bank before the session was cut to its size. The random
+  // calls count that work.
+  const big = words(3000);
+  const tasks = Array.from({ length: 300 }, (_, i) => grammar(5000 + i));
+  const verbs = Array.from({ length: 100 }, (_, i) => verb(9000 + i));
+  const counted = () => {
+    const rng = seeded(3);
+    let calls = 0;
+    return {
+      rng: () => {
+        calls++;
+        return rng();
+      },
+      calls: () => calls,
+    };
+  };
+
+  it.each<Mode>(['mixed', 'test', 'grammar', 'verbs', 'learn', 'match'])(
+    'builds only what one session needs in %s mode',
+    (mode) => {
+      const c = counted();
+      const s = buildSession(
+        input({
+          words: big,
+          bank: big,
+          grammar: tasks,
+          verbs,
+          related: { grammar: tasks, verbs },
+          mode,
+          size: 20,
+          rng: c.rng,
+        }),
+      );
+      expect(s.exercises.length).toBeGreaterThan(0);
+      expect(s.exercises.length).toBeLessThanOrEqual(20);
+      // Ranking the units shuffles them once (about 7000 here); more means per-question work.
+      expect(c.calls()).toBeLessThan(20_000);
+    },
+  );
+});

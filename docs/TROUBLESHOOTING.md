@@ -19,6 +19,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 - **`gh` commands fail outside the repo folder** (e.g. `gh secret set`). · `gh` reads the repository from the current folder. · Add `-R <owner>/lv_spanish`. · 2026-12-12
 - **`Host key verification failed` when testing the GitHub SSH login through `!`.** · No TTY, so ssh can't ask to accept the key. · `ssh-keyscan -t ed25519 github.com`, compare its fingerprint with GitHub's published one, then append to `~/.ssh/known_hosts`. · 2026-12-11
 
+- **„Не удалось собрать занятие: HTTP 503”, only sometimes; `wrangler tail --env polish --format json` shows `outcome: exceededCpu`, "Worker exceeded CPU time limit".** · Session building cost grew with the bank: every candidate got an exercise and a shuffle of the whole bank before the cut to 20, and Mixed scanned every verb and grammar item per word (~800 ms CPU for 20 Polish topics; the free plan allows ~10 ms and tolerates overruns only now and then). · Build only until the session is full, sample distractors, index related tasks, read each table once (ARCHITECTURE § Sessions, "Cost"). To see it: run `wrangler tail` in the background, then repeat the request; each event has `cpuTime`. · 2026-12-15
+
 ## Tooling, lint and TypeScript
 
 - **`wrangler dev` dies with `database is locked: SQLITE_BUSY`** when a second local Worker (e.g. the Polish one) reloads. · Both use the same `.wrangler/state`. · Give the second one its own `--persist-to <dir>` (and apply its migrations with the same flag). · 2026-12-15
