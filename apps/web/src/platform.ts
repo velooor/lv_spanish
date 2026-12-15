@@ -2,6 +2,7 @@
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { Capacitor } from '@capacitor/core';
 import { createContext, useContext } from 'react';
+import { nativeGoogleSignIn, webGoogleSignIn } from './google.ts';
 import { fetchLatestTag } from './version.ts';
 
 /** The newest APK itself (R12): GitHub redirects it to the latest release's asset (ci.yml `release`). */
@@ -18,6 +19,12 @@ export interface Platform {
   store: { get: (k: string) => string | null; set: (k: string, v: string) => void };
   /** The newest release's tag on GitHub ("v1.26"), or null when it can't be read (R12). */
   latestRelease: () => Promise<string | null>;
+  /**
+   * Google sign-in giving an ID token (R17). On the web it draws Google's button into `target`
+   * and resolves when the user signs in; in the Android app it opens the account picker at once.
+   * Absent in local builds without a client id (they sign in with the dev form).
+   */
+  googleSignIn?: (target: HTMLElement | null) => Promise<string>;
   /** Says Spanish text aloud (pronunciation); absent where the device has no speech. */
   speak?: (text: string) => void;
 }
@@ -53,8 +60,15 @@ const copyText = (text: string): Promise<void> => navigator.clipboard.writeText(
 export const browserPlatform = (): Platform => {
   const native = Capacitor.isNativePlatform();
   const speak = speaker(native);
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const googleSignIn = clientId
+    ? native
+      ? nativeGoogleSignIn(clientId)
+      : webGoogleSignIn(clientId)
+    : undefined;
   return {
     ...(speak ? { speak } : {}),
+    ...(googleSignIn ? { googleSignIn } : {}),
     today: () => localDay(new Date()),
     native,
     version: import.meta.env.VITE_APP_VERSION ?? 'dev',

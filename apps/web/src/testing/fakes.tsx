@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Kind } from '@lvs/domain';
 import { vi } from 'vitest';
 import { type Api, ApiContext, type Topic } from '../api.ts';
+import { type Auth, AuthContext, createAuth, TOKEN_KEY } from '../auth.ts';
 import { type Platform, PlatformContext } from '../platform.ts';
 import { ToastProvider } from '../toast.tsx';
 
@@ -60,6 +61,17 @@ export const fakeApi = (over: Partial<Api> = {}): Api => ({
       accuracy: null,
     }),
   ),
+  signInGoogle: vi.fn(() =>
+    Promise.resolve({
+      token: 'google-token',
+      user: { id: 1, email: 'ana@example.test', name: 'Ana' },
+    }),
+  ),
+  signInDev: vi.fn((email: string) =>
+    Promise.resolve({ token: 'dev-token', user: { id: 2, email, name: email } }),
+  ),
+  me: vi.fn(() => Promise.resolve({ id: 1, email: 'ana@example.test', name: 'Ana' })),
+  signOut: vi.fn(() => Promise.resolve()),
   ...over,
 });
 
@@ -77,18 +89,29 @@ export const fakePlatform = (over: Partial<Platform> = {}): Platform => {
   };
 };
 
+/** A session on the fake device; signed in unless the test signs out. */
+export const fakeAuth = (platform: Platform, token: string | null = 'test-token'): Auth => {
+  const auth = createAuth(platform.store);
+  if (token && !platform.store.get(TOKEN_KEY)) auth.set(token);
+  return auth;
+};
+
 export const renderWith = (
   ui: ReactNode,
   api: Api = fakeApi(),
   platform: Platform = fakePlatform(),
+  auth: Auth = fakeAuth(platform),
 ) => ({
   api,
   platform,
+  auth,
   ...render(
-    <ApiContext value={api}>
-      <PlatformContext value={platform}>
-        <ToastProvider>{ui}</ToastProvider>
-      </PlatformContext>
-    </ApiContext>,
+    <AuthContext value={auth}>
+      <ApiContext value={api}>
+        <PlatformContext value={platform}>
+          <ToastProvider>{ui}</ToastProvider>
+        </PlatformContext>
+      </ApiContext>
+    </AuthContext>,
   ),
 });

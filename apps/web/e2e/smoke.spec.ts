@@ -10,6 +10,9 @@ const words = [
 
 test('add a topic, import words, learn them and see progress', async ({ page }) => {
   await page.goto('/');
+  // R17: a fresh device signs in first (the local build has no Google client id, so the dev form).
+  await page.getByLabel(/Email/).fill('e2e@example.test');
+  await page.getByRole('button', { name: 'Войти' }).click();
   await page.getByRole('link', { name: 'Открыть материалы' }).click();
 
   await page.getByPlaceholder(/Новая тема/).fill('Unidad 1. Saludos');

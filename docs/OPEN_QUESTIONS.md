@@ -6,6 +6,16 @@ Things that need the user's decision or action. Claude logs them here instead of
 
 ## Open
 
+### Q9. Google sign-in setup (asked 2026-12-15) — needed before merging the accounts PR
+
+Sign-in needs Google OAuth client ids, which only the account owner can create. Until they exist the deploy job stops (production keeps the old version), so merge the accounts PR after step 4.
+
+1. <https://console.cloud.google.com/> → a new project (e.g. "Español en marcha").
+2. **Google Auth Platform → Branding / Audience:** app name `LV Language` (user, 2026-12-15; it suits the Polish instance too), support and developer email; home page `https://lv-spanish.lv-api.workers.dev`, privacy policy `https://lv-spanish.lv-api.workers.dev/privacy.html`, authorised domain `lv-api.workers.dev`, no logo (a logo means brand review); audience **External**, then **Publish app** (so any Google account can sign in; only `email` and `profile` are used, so no review is needed).
+3. **Clients → Create client → Web application:** authorised JavaScript origins `https://lv-spanish.lv-api.workers.dev` and `http://localhost:8788`. Copy its **client id**.
+4. **Clients → Create client → Android:** package `dev.lvspanish.app`, SHA-1 `C2:EF:80:C8:F4:90:36:EF:A4:D7:6F:20:2F:46:26:BF:12:D7:E9:D2` (the release key). For runs from Android Studio, add a second Android client with the debug key's SHA-1 (Claude prints it once Android Studio has created `~/.android/debug.keystore`).
+5. GitHub: `! gh variable set GOOGLE_WEB_CLIENT_ID -R velooor/lv_spanish` (the web client id from step 3) and `! gh secret set OWNER_EMAIL -R velooor/lv_spanish` (your Google email; its first sign-in gets your current progress).
+
 ### Q2. Automerge and AI review: a label and two secrets (asked 2026-12-14, updated 2026-12-14)
 
 The automerge workflow (`.github/workflows/automerge.yml`) is in place and matches lv_banking's, but GitHub still lacks what it needs. Claude can't do these steps: the merge guard (user's rule, 2026-12-13) blocks it from handling that label.
@@ -16,7 +26,7 @@ The automerge workflow (`.github/workflows/automerge.yml`) is in place and match
 
 ### Q7. Admin page open on the internet (FYI, asked 2026-12-14)
 
-The repository is public and the admin page has no login (R11), so anyone who finds the URL could edit the words. No work is planned (no-security rule); say if you want even a simple shared secret.
+With accounts (R17, 2026-12-15) every page needs a Google sign-in, but any Google account may sign in and edit materials, as the user decided. Say if materials should become read-only for some people.
 
 ### Q8. First content (asked 2026-12-14)
 

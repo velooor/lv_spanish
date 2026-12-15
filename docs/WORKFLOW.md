@@ -10,7 +10,7 @@ Carried over from lv_banking on 2026-12-14, which adopted the user's portable pr
 
 | Principle                                                     | User's decision (wins)                                                                                                                                           |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rule 0: sensitive data never leaves the project folder        | Not applicable: a learning app with no security needs (2026-12-14).                                                                                              |
+| Rule 0: sensitive data never leaves the project folder        | Not applicable: a learning app with no security needs (2026-12-14). Exception ordered by the user (2026-12-15): Google sign-in with per-user progress (R17).     |
 | §5: big change → plan, then wait for "go"                     | When told to work autonomously ("no questions", "work as long as possible"), write the plan into `docs/PLAN.md` and proceed. Blockers go to `OPEN_QUESTIONS.md`. |
 | §9: production only on the user's direct order                | CI deploys and releases the APK on every merge to `main` (2026-12-14); the merge is the user's order.                                                            |
 | §9: commit only when the user asks                            | Commit on feature branches, one step per commit, and **push each ready change to its pull request without asking**: the user merges, or labels it `automerge`.   |
@@ -103,8 +103,8 @@ New code ships with tests in the same change. A bug fix comes with a test that f
 ## 9. Push rules
 
 - **Push each ready change without asking**; the user reviews and merges.
-- **One open pull request at a time**, unless the user says otherwise: new work goes onto the open one.
-- **Before every push, check the pull request is still open** (`gh pr view N --json state`). If it was merged, branch fresh from `origin/main` and open a new one; never push onto a merged branch.
+- **Several pull requests may be open at once, stacked** (user's rule, 2026-12-15, replacing "one open at a time"): a new PR's branch starts from the previous open PR's branch (its base stays `main`), so the user can merge them in order without fixing conflicts. When nothing is open, branch from `origin/main`.
+- **Before every push, check the pull request is still open** (`gh pr view N --json state`). If it was merged, branch fresh (from the newest open PR's branch, else `origin/main`) and open a new one; never push onto a merged branch.
 - **Deploying: CI does it on every merge to `main`** (production Worker + D1 migrations, and a new APK release) (user's rule, 2026-12-14). Claude never deploys by hand and never merges, so production changes only when the user merges.
 - **Showing finished work: the local preview, refreshed on every push** by the `push-preview.ts` hook (§11) and when work is ready by the Stop hook. `npm run preview` builds the web app and serves app + API with a local D1 at <http://localhost:8788>; the Stop hook (re)starts it when app code changed and checks passed, and prints the URL. Android: `cd apps/web && npx cap sync android && npx cap open android` (needs Android Studio; Q-list in `OPEN_QUESTIONS.md`).
 - **After every push, watch it:** run `node tools/repo/src/ci.ts --wait` with `run_in_background`, so waiting costs no tokens: never poll, loop on `sleep` or re-run it while it runs; its completion notice wakes the session. If a job is red, read `--log <job>`, fix, push and watch again until it's green. **The watcher always runs in the background** (never block the session on it), and when its completion notice arrives Claude reports the result per job without being asked (user's rule, 2026-12-14). Never ask the user to paste logs.

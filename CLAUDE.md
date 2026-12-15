@@ -22,7 +22,7 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian): an admin page loa
 - **Removed on request stays removed:** record it with the date.
 - **CLAUDE tree:** every code folder has a `CLAUDE.md`. Line 3 links its parent, and the parent links back. Local files say only what's true there and point to `docs/`.
 - **Before "done":** run fast checks while working. Run the full checks once, in the background (`tools/repo/heavy_checks.sh`). Look at a screenshot after visible changes, rebuild after code changes, then answer briefly: what changed, how it was checked, what wasn't done.
-- **Push without asking:** push each ready change to its pull request (one open at a time; check it is still open first). The user merges.
+- **Push without asking:** push each ready change to its pull request (check it is still open first). The user merges. **Several PRs may be open; each new PR's branch starts from the previous PR's branch, so merging them in order never conflicts** (user's rule, 2026-12-15).
 - **Deploying:** CI deploys to production and releases the APK on every merge to `main` (user's rule, 2026-12-14). Claude never deploys by hand; finished work is shown on the local preview <http://localhost:8788> (`docs/WORKFLOW.md` §9).
 - **Watch CI in the background, without tokens:** after every push run `node tools/repo/src/ci.ts --wait` with `run_in_background` and carry on; never poll or sleep-loop. It reports when the run ends; fix any red job and push again. **Always in the background, never a foreground wait; when its completion notice arrives, report the result job by job, without being asked** (user's rule, 2026-12-14).
 - **Batch:** when several points are listed, do them all and answer point by point.
@@ -70,4 +70,4 @@ bash tools/repo/heavy_checks.sh <dir outside repo> [delay]   # background full c
 - **Validate at the edges** (input, stored data, external feeds). Never use `any`.
 - **Git:** Conventional Commits on feature branches. Never `--no-verify` or `git add -f`. `main` changes only through pull requests; the user merges or labels `automerge`, Claude never does. **PR title** is a plain sentence of what changes for the user (no `feat:` prefix); the body fills every section of `.github/pull_request_template.md`. `docs/WORKFLOW.md` §9.
 - KISS and SOLID: few dependencies; inject side effects; CLIs are `main(argv, deps)`; atomic writes (`CODING_STANDARDS.md` §8–10).
-- **No security work** (user's rule, 2026-12-14): don't add auth, allowlists, data guards or privacy checks unless the user asks.
+- **No security work** (user's rule, 2026-12-14): don't add auth, allowlists, data guards or privacy checks unless the user asks. The user asked for Google sign-in with per-user progress (R17, 2026-12-15); nothing beyond it.

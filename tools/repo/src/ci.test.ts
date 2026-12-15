@@ -65,6 +65,14 @@ describe('CI pipeline', () => {
     // Shown under the repository's Deployments with the live URL (user, 2026-12-14).
     expect(job('deploy')).toContain('environment:\n      name: production');
     expect(job('deploy')).toContain('npm run deploy -w @lvs/api');
+    // Accounts (R17): the client id reaches the web build, the APK and the Worker; the owner email
+    // is a secret; without them the deploy stops before touching production.
+    expect(job('deploy')).toContain('Require the Google sign-in settings');
+    expect(job('deploy')).toContain('--var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"');
+    expect(job('deploy')).toContain('VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}');
+    expect(job('deploy')).toContain('wrangler secret put OWNER_EMAIL');
+    expect(job('deploy')).toContain('OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}');
+    expect(job('android')).toContain('VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}');
     expect(job('deploy')).toContain('cancel-in-progress: false');
     expect(job('release')).toContain(onMain);
     expect(job('release')).toContain('needs: [android, deploy]');

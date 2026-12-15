@@ -6,19 +6,31 @@ import { sqliteD1 } from './testing/sqliteD1.ts';
 
 const TODAY = '2026-12-14';
 let DB: D1Like;
-const app = createApp(seeded(3));
+/** The signed-in test user's session token (every route but sign-in needs one, R17). */
+let TOKEN = '';
+const app = createApp({ rng: seeded(3) });
 
+/** A request as the signed-in test user (or as `token`; '' sends none). */
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- typed response helper
-const call = async <T = unknown>(method: string, path: string, json?: unknown) => {
+const call = async <T = unknown>(method: string, path: string, json?: unknown, token = TOKEN) => {
+  const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
   const res = await app.request(
     `/api${path}`,
     json === undefined
-      ? { method }
-      : { method, body: JSON.stringify(json), headers: { 'content-type': 'application/json' } },
-    { DB },
+      ? { method, headers }
+      : {
+          method,
+          body: JSON.stringify(json),
+          headers: { ...headers, 'content-type': 'application/json' },
+        },
+    { DB, DEV_LOGIN: '1' },
   );
   return { status: res.status, body: (await res.json()) as T };
 };
+
+/** Signs in a dev user (local-only route) and returns their token. */
+const devSignIn = async (email: string) =>
+  (await call<{ token: string }>('POST', '/auth/dev', { email }, '')).body.token;
 
 const forms = {
   yo: 'tengo',
@@ -33,8 +45,9 @@ const sixWords = Array.from({ length: 6 }, (_, i) => ({
   ru: `ru${String(i)}`,
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
   DB = sqliteD1();
+  TOKEN = await devSignIn('learner@example.test');
 });
 
 describe('topics (R1)', () => {
@@ -62,7 +75,11 @@ describe('topics (R1)', () => {
     expect(r.status).toBe(400);
     expect(r.body.issues[0]?.path).toBe('title');
     expect((await call('PATCH', '/topics/abc', { title: 'x' })).status).toBe(400);
-    const notJson = await app.request('/api/topics', { method: 'POST', body: '{' }, { DB });
+    const notJson = await app.request(
+      '/api/topics',
+      { method: 'POST', body: '{', headers: { authorization: `Bearer ${TOKEN}` } },
+      { DB },
+    );
     expect(notJson.status).toBe(400);
     expect((await call('GET', '/nope')).status).toBe(404);
   });
@@ -329,7 +346,11 @@ describe('errors', () => {
       },
       batch: () => Promise.resolve([]),
     };
-    const res = await app.request('/api/topics', {}, { DB: broken });
+    const res = await app.request(
+      '/api/topics',
+      { headers: { authorization: `Bearer ${TOKEN}` } },
+      { DB: broken },
+    );
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'Server error' });
     spy.mockRestore();

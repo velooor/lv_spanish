@@ -1,4 +1,6 @@
 /** Version and, in the Android app only, the Upgrade button with a newer-version check (R12). */
+import { useApi } from '../api.ts';
+import { useAuth } from '../auth.ts';
 import { useAsync } from '../useAsync.ts';
 import { LATEST_APK_URL, usePlatform } from '../platform.ts';
 import { runOf, updateState } from '../version.ts';
@@ -33,11 +35,38 @@ const Upgrade = () => {
   );
 };
 
+/** The signed-in account and sign-out (R17). */
+const Account = () => {
+  const api = useApi();
+  const auth = useAuth();
+  const { data: me } = useAsync(() => api.me(), []);
+  return (
+    <section className="panel account">
+      <p>
+        Вы вошли как <b>{me?.email ?? '…'}</b>
+      </p>
+      <button
+        type="button"
+        className="btn ghost"
+        onClick={() => {
+          // Sign out here even if the server cannot be reached; the session is then useless.
+          void api.signOut().finally(() => {
+            auth.set(null);
+          });
+        }}
+      >
+        Выйти
+      </button>
+    </section>
+  );
+};
+
 export const Settings = () => {
   const p = usePlatform();
   return (
     <>
       <h1>Настройки</h1>
+      <Account />
       <section className="panel">
         <p>
           Версия <b>{p.version}</b>

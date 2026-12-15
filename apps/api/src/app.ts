@@ -14,7 +14,7 @@ import {
 } from '@lvs/domain';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   createTopic,
   createWord,
@@ -30,12 +30,32 @@ import {
   savePrompt,
   updateTopic,
 } from './content.ts';
+import {
+  googleVerifier,
+  signIn,
+  signOut,
+  type User,
+  userFromHeader,
+  type VerifyIdToken,
+} from './auth.ts';
 import { type D1Like, q } from './db.ts';
 import { HttpError } from './errors.ts';
 import { createSession, getStats, saveAnswers } from './training.ts';
 
 export interface Env {
   DB: D1Like;
+  /** The Google OAuth web client id (a Worker var; R17). */
+  GOOGLE_CLIENT_ID?: string;
+  /** The owner's email (a Worker secret): its first sign-in takes user 1. */
+  OWNER_EMAIL?: string;
+  /** "1" only in local dev and e2e (.dev.vars): enables POST /api/auth/dev. Never in production. */
+  DEV_LOGIN?: string;
+}
+
+export interface AppDeps {
+  rng?: Rng;
+  /** Builds the Google token check for a client id (tests pass their own keys). */
+  verifier?: (clientId: string) => VerifyIdToken;
 }
 
 /** The Android WebView (Capacitor) calls the production API from these origins. */
@@ -61,10 +81,13 @@ const body = async (req: Request): Promise<unknown> => {
   }
 };
 
-type App = Hono<{ Bindings: Env }>;
+type App = Hono<{ Bindings: Env; Variables: { user: User } }>;
 
-export const createApp = (rng: Rng = Math.random) => {
-  const app: App = new Hono<{ Bindings: Env }>();
+/** Routes that work without a session. */
+const OPEN = new Set(['/api/auth/google', '/api/auth/dev']);
+
+export const createApp = ({ rng = Math.random, verifier = googleVerifier }: AppDeps = {}) => {
+  const app: App = new Hono<{ Bindings: Env; Variables: { user: User } }>();
   app.use('*', cors({ origin: APP_ORIGINS }));
   app.onError((err, c) => {
     if (err instanceof HttpError)
@@ -76,6 +99,14 @@ export const createApp = (rng: Rng = Math.random) => {
     return c.json({ error: 'Server error' }, 500);
   });
 
+  authRoutes(app, verifier);
+  // Every other route needs a signed-in user (R17): materials are shared, progress is theirs.
+  app.use('*', async (c, next) => {
+    if (c.req.method === 'OPTIONS' || OPEN.has(c.req.path)) return next();
+    c.set('user', await userFromHeader(q(c.env.DB), c.req.header('authorization')));
+    return next();
+  });
+  app.get('/me', (c) => c.json(c.var.user));
   contentRoutes(app);
   trainingRoutes(app, rng);
   app.all('*', () => {
@@ -141,17 +172,51 @@ const contentRoutes = (app: App): void => {
   app.get('/schemas', async (c) => c.json(await listSchemas(q(c.env.DB))));
 };
 
-/** Sessions, answers and stats (R5–R8). */
+/** Sign-in with Google, sign-out, and the local-only dev sign-in (R17). */
+const authRoutes = (app: App, verifier: (clientId: string) => VerifyIdToken): void => {
+  const verifiers = new Map<string, VerifyIdToken>();
+  app.post('/auth/google', async (c) => {
+    const clientId = c.env.GOOGLE_CLIENT_ID;
+    if (!clientId) throw new HttpError(503, 'Google sign-in is not configured');
+    const { idToken } = parse(idTokenSchema, await body(c.req.raw));
+    let verify = verifiers.get(clientId);
+    if (!verify) verifiers.set(clientId, (verify = verifier(clientId)));
+    return c.json(await signIn(q(c.env.DB), await verify(idToken), c.env.OWNER_EMAIL));
+  });
+  app.post('/auth/dev', async (c) => {
+    if (c.env.DEV_LOGIN !== '1') throw new HttpError(404, 'No such endpoint');
+    const { email } = parse(devLoginSchema, await body(c.req.raw));
+    return c.json(
+      await signIn(q(c.env.DB), { sub: `dev:${email}`, email, name: email }, c.env.OWNER_EMAIL),
+    );
+  });
+  app.post('/auth/logout', async (c) => {
+    await signOut(q(c.env.DB), c.req.header('authorization'));
+    return c.json({ ok: true });
+  });
+};
+
+const idTokenSchema = z.strictObject({ idToken: z.string().min(10).max(5000) });
+const devLoginSchema = z.strictObject({ email: z.email() });
+
+/** Sessions, answers and stats (R5–R8), for the signed-in user. */
 const trainingRoutes = (app: App, rng: Rng): void => {
   app.get('/session', async (c) =>
-    c.json(await createSession(q(c.env.DB), parse(sessionQuerySchema, c.req.query()), rng)),
+    c.json(
+      await createSession(
+        q(c.env.DB),
+        parse(sessionQuerySchema, c.req.query()),
+        rng,
+        c.var.user.id,
+      ),
+    ),
   );
   app.post('/answers', async (c) => {
     const { today, answers } = parse(answersBodySchema, await body(c.req.raw));
-    await saveAnswers(q(c.env.DB), today, answers);
+    await saveAnswers(q(c.env.DB), c.var.user.id, today, answers);
     return c.json({ ok: true });
   });
   app.get('/stats', async (c) =>
-    c.json(await getStats(q(c.env.DB), parse(daySchema, c.req.query('today')))),
+    c.json(await getStats(q(c.env.DB), c.var.user.id, parse(daySchema, c.req.query('today')))),
   );
 };

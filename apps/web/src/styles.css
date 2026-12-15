@@ -705,6 +705,44 @@ a {
   text-align: center;
   --state: var(--good);
 }
+/* Sign-in (R17): the done card's twin, centred, with the corner light in gualda. */
+.sign-in {
+  margin-top: 8vh;
+  text-align: center;
+  --state: var(--gualda);
+}
+.sign-in h1 {
+  margin: 0 0 0.6rem;
+  font: 800 clamp(2rem, 8vw, 2.6rem) / 1.05 var(--font-display);
+}
+.sign-in p {
+  max-width: 30rem;
+  margin: 0 auto 1.4rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.google-button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+.dev-sign-in {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 22rem;
+  margin: 0 auto;
+  text-align: left;
+}
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.account p {
+  margin: 0;
+}
 .big-number {
   margin: 0.25rem 0;
   font: 700 4.5rem/1 var(--font-display);
