@@ -121,7 +121,7 @@ describe('background (DESIGN.md, user 2026-12-14)', () => {
     // The flag layer is the instance's (ADR 0003): Spain's photo by default, Poland's in Krok po kroku.
     expect(css).toContain("--flag: url('/bg-flag.avif') 12% center / cover no-repeat #3a0a10;");
     const polish = /:root\[data-instance='polish'\] \{[^}]*\}/.exec(css)?.[0] ?? '';
-    expect(polish).toContain("url('/pl/bg-flag.svg')");
+    expect(polish).toContain("url('/pl/bg-flag.avif')");
     expect(stars.match(/<polygon/g)).toHaveLength(12);
     // A big ring, at least four stars near the right edge (user, 2026-12-14): its centre sits 0.4
     // radius past the right edge, at 40 % of the height (size = ring / 0.38).

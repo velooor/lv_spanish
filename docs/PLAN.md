@@ -89,6 +89,8 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Google's sign-in button without the white box around it (user, 2026-12-15) [R17] — 2026-12-15; checked with the real client id
 - [x] Rule: every request is for both apps unless the user names one; the Stop hook asks for the other app's twin, and a repo test keeps one-app values out of shared code (user's rule, 2026-12-15) [R18] — 2026-12-15
 - [x] Web Settings link to the newest APK of the app (both apps, each its own APK) [R12] — 2026-12-15
+- [x] Krok po kroku's materials, filled by Claude in production at the user's request ("A2–B1 of the Krok po kroku students' book… for my parents, who read Sienkiewicz in the original"), 2026-12-15: 20 topics, 941 words, 393 grammar gaps, 150 verb tables. All original text on the book's A2–B1 themes and grammar (nothing copied from the book), plus history, literature, Sienkiewicz's world and old literary Polish. Checked with the app's Polish import schemas, loaded through `/api/import` (dry run first; duplicates skipped) with a temporary owner session, deleted afterwards
+- [x] Krok po kroku's background: the waving Polish flag with the official coat of arms (public domain), in the Spanish flag's style (user, 2026-12-15) [R9, R18] — 2026-12-15; the first, hand-drawn eagle was rejected by the user; checked on the local Polish preview
 
 ## Backlog
 

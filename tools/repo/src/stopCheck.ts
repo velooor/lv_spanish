@@ -45,7 +45,7 @@ export const PREVIEW_URL = 'http://localhost:8788';
  */
 export const TWINS: readonly (readonly [string, string])[] = [
   ['apps/web/public/icon.svg', 'apps/web/public/pl/icon.svg'],
-  ['apps/web/public/bg-flag.avif', 'apps/web/public/pl/bg-flag.svg'],
+  ['apps/web/public/bg-flag.avif', 'apps/web/public/pl/bg-flag.avif'],
   ['apps/web/assets', 'apps/web/android/app/src/polish/res'],
   ['apps/web/android/app/src/main/res', 'apps/web/android/app/src/polish/res'],
 ];
