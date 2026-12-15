@@ -21,12 +21,15 @@ import {
   loadOutbox,
   loadSnapshot,
   newBatchId,
-  progressView,
+  applyBatch,
+  compact,
+  progressMap,
+  replay,
   saveOutbox,
   saveSnapshot,
   SNAPSHOT_KEY,
   type Snapshot,
-  tallyView,
+  tallyOn,
 } from './store.ts';
 
 /** The message of a request that could not reach the server (status 0). */
@@ -34,6 +37,7 @@ export const NO_NETWORK = 'Нет соединения с интернетом';
 export const FIRST_SYNC =
   'Нет соединения. Подключитесь к интернету один раз, чтобы скачать материалы на телефон.';
 const ME_KEY = 'lvs.offline.me';
+const SEND_AFTER_MS = 5000;
 /** The server's default session size (docs/API.md). */
 const SESSION_SIZE = 20;
 
@@ -67,7 +71,7 @@ export interface OfflineStatus {
 
 export interface Offline {
   api: Api;
-  /** Sends the outbox and refreshes the copy; one at a time, never throws. */
+  /** Sends the outbox now and refreshes the copy; one at a time, never throws. */
   sync: () => Promise<void>;
   status: () => OfflineStatus;
   subscribe: (listener: () => void) => () => void;
@@ -79,15 +83,35 @@ const isNetwork = (e: unknown) => e instanceof ApiError && e.status === 0;
 
 type Store = Platform['store'];
 
+/** Who is signed in: remembered on the device, asked once otherwise (R20: few requests). */
+const whoAmI = async (http: Api, store: Store): Promise<Account> => {
+  const known = store.get(ME_KEY);
+  if (known) return JSON.parse(known) as Account;
+  const me = await http.me();
+  store.set(ME_KEY, JSON.stringify(me));
+  return me;
+};
+
 /**
- * One sync: the account's unsent answers oldest first, each leaving the outbox only once the
- * server confirmed it (a resend counts once: the batch id); then only the parts of the data whose
- * version changed. Another account's copy is downloaded afresh. Throws when the server is out of reach.
+ * One sync: the account's unsent answers in one go per batch, oldest first, each leaving the
+ * outbox only once the server confirmed it (a resend counts once: the batch id) and then taken into
+ * the copy by the server's own rule; then only what changed elsewhere: the materials when their
+ * version moved, the progress only when the server's answer count is not the copy's (the learner
+ * studied on another device). Another account's copy is downloaded afresh. Throws when the server
+ * is out of reach.
  */
 export const syncOnce = async (http: Api, store: Store, now: () => Date, onSent: () => void) => {
-  const me = await http.me();
+  const me = await whoAmI(http, store);
+  saveOutbox(store, compact(loadOutbox(store), newBatchId));
   for (const b of loadOutbox(store).filter((x) => x.userId === me.id)) {
+    // Marked before it leaves: from now on it is resent only under this id.
+    saveOutbox(
+      store,
+      loadOutbox(store).map((x) => (x.id === b.id ? { ...x, tried: true } : x)),
+    );
     await http.answer(b.today, b.answers, b.id);
+    const copy = loadSnapshot(store);
+    if (copy?.userId === me.id) saveSnapshot(store, applyBatch(copy, b));
     saveOutbox(
       store,
       loadOutbox(store).filter((x) => x.id !== b.id),
@@ -174,8 +198,8 @@ const accountKeepsAnswers = (
   sync: () => Promise<void>,
   emit: () => void,
 ): Partial<Api> => {
-  const signedIn = <T extends { user: { id: number } }>(r: T): T => {
-    store.set(ME_KEY, '');
+  const signedIn = <T extends { user: Account }>(r: T): T => {
+    store.set(ME_KEY, JSON.stringify(r.user));
     if (loadSnapshot(store)?.userId !== r.user.id) store.set(SNAPSHOT_KEY, '');
     emit();
     return r;
@@ -213,6 +237,8 @@ const localApi = (
     language: Language;
     rng: Rng;
     sync: () => Promise<void>;
+    /** A sync after a short pause in answering (one request for a run of answers). */
+    soon: () => void;
     emit: () => void;
     online: () => boolean;
   },
@@ -232,7 +258,7 @@ const localApi = (
       const s = await copy();
       return buildSession({
         ...materialFor(s, topics, mode),
-        progress: progressView(s, loadOutbox(store)),
+        progress: progressMap(replay(s, loadOutbox(store))),
         language,
         mode,
         today,
@@ -246,17 +272,18 @@ const localApi = (
       const batch: Batch = { id: newBatchId(rng), userId: s.userId, today, answers };
       saveOutbox(store, [...loadOutbox(store), batch]);
       emit();
-      void sync();
+      deps.soon();
     },
     stats: async (today) => {
       const s = await copy();
-      const outbox = loadOutbox(store);
+      const seen = replay(s, loadOutbox(store));
       return statsReport({
         topics: s.topics,
         items: statItemsOf(s),
-        progress: progressView(s, outbox),
+        progress: progressMap(seen),
         today,
-        ...tallyView(s, outbox, today),
+        day: tallyOn(seen, today),
+        all: seen.all,
       });
     },
     ...materialsThenSync(http, sync),
@@ -288,6 +315,28 @@ const statusOf = (store: Store, state: { online: boolean; syncing: boolean }): O
   return { ...state, pending, syncedAt: snap?.syncedAt ?? null };
 };
 
+/** `soon` runs `run` once `ms` pass without another call; `now` runs it at once. */
+const afterPause = (run: () => Promise<void>, ms: number) => {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const stop = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+  return {
+    now: (): Promise<void> => {
+      stop();
+      return run();
+    },
+    soon: () => {
+      stop();
+      timer = setTimeout(() => {
+        timer = null;
+        void run();
+      }, ms);
+    },
+  };
+};
+
 export const createOffline = (deps: {
   http: Api;
   store: Store;
@@ -295,6 +344,8 @@ export const createOffline = (deps: {
   rng?: Rng;
   now?: () => Date;
   online?: () => boolean;
+  /** The pause after the last answer before they are sent (5 s). */
+  sendAfterMs?: number;
 }): Offline => {
   const { http, store } = deps;
   const listeners = new Set<() => void>();
@@ -318,16 +369,20 @@ export const createOffline = (deps: {
       emit();
     }
   });
+  // Answers go out after a pause in answering, or at once on leaving Учить, at the end of a session,
+  // on reconnecting or on «Обновить сейчас» (user, 2026-12-15: not one request per answer).
+  const { now, soon } = afterPause(sync, deps.sendAfterMs ?? SEND_AFTER_MS);
   const api = localApi(http, store, {
     language: deps.language,
     rng: deps.rng ?? Math.random,
     sync,
+    soon,
     emit,
     online: () => state.online,
   });
   return {
     api,
-    sync,
+    sync: now,
     status: () => status,
     subscribe: (l) => {
       listeners.add(l);
@@ -336,7 +391,7 @@ export const createOffline = (deps: {
     start: () =>
       listen(
         () => {
-          void sync();
+          void now();
         },
         () => {
           state.online = false;

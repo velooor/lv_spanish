@@ -43,6 +43,8 @@ export interface Batch {
   userId: number;
   today: Day;
   answers: Answer[];
+  /** Sent at least once: its id may already be on the server, so it is never merged again. */
+  tried?: boolean;
 }
 
 export const SNAPSHOT_KEY = 'lvs.offline.snapshot';
@@ -86,39 +88,69 @@ export const newBatchId = (rng: () => number = Math.random): string => {
   return `b-${Date.now().toString(36)}-${made.toString(36)}-${random}`;
 };
 
-/** The learner's progress: the server's, then every unsent answer in order (as the server will). */
-export const progressView = (snapshot: Snapshot, outbox: readonly Batch[]): ProgressMap => {
+const add = (t: Tally | undefined, answers: readonly Answer[]): Tally => ({
+  answers: (t?.answers ?? 0) + answers.length,
+  correct: (t?.correct ?? 0) + answers.filter((a) => a.correct).length,
+});
+
+/**
+ * The copy after one more batch, by the server's own rule (`review` on the batch's day, the
+ * counts on that day): used to show unsent answers, and to take in a confirmed batch without
+ * downloading the progress again (its version is the answer count, so it moves by the batch).
+ */
+export const applyBatch = (snapshot: Snapshot, batch: Batch): Snapshot => {
+  if (batch.userId !== snapshot.userId) return snapshot;
   const map = new Map<string, ReviewState>(
     snapshot.progress.map(({ key, ...state }) => [key, state]),
   );
-  for (const b of outbox)
-    if (b.userId === snapshot.userId)
-      for (const a of b.answers) {
-        const key = progressKey(a.kind, a.itemId, a.direction);
-        map.set(key, review(map.get(key), a.correct, b.today));
-      }
-  return map;
-};
-
-const add = (t: Tally, answers: readonly Answer[]): Tally => ({
-  answers: t.answers + answers.length,
-  correct: t.correct + answers.filter((a) => a.correct).length,
-});
-
-/** Answers on `day` and in all, the server's counts plus the unsent ones. */
-export const tallyView = (
-  snapshot: Snapshot,
-  outbox: readonly Batch[],
-  day: Day,
-): { day: Tally; all: Tally } => {
-  const mine = outbox.filter((b) => b.userId === snapshot.userId);
+  for (const a of batch.answers) {
+    const key = progressKey(a.kind, a.itemId, a.direction);
+    map.set(key, review(map.get(key), a.correct, batch.today));
+  }
   return {
-    day: mine
-      .filter((b) => b.today === day)
-      .reduce(
-        (t, b) => add(t, b.answers),
-        snapshot.answersByDay[day] ?? { answers: 0, correct: 0 },
-      ),
-    all: mine.reduce((t, b) => add(t, b.answers), snapshot.all),
+    ...snapshot,
+    progressVersion: snapshot.progressVersion + batch.answers.length,
+    progress: [...map].map(([key, state]) => ({ key, ...state })),
+    all: add(snapshot.all, batch.answers),
+    answersByDay: {
+      ...snapshot.answersByDay,
+      [batch.today]: add(snapshot.answersByDay[batch.today], batch.answers),
+    },
   };
 };
+
+/** What the learner sees: the server's state with every unsent answer applied in order. */
+export const replay = (snapshot: Snapshot, outbox: readonly Batch[]): Snapshot =>
+  outbox.reduce(applyBatch, snapshot);
+
+export const progressMap = (snapshot: Snapshot): ProgressMap =>
+  new Map(snapshot.progress.map(({ key, ...state }) => [key, state]));
+
+export const tallyOn = (snapshot: Snapshot, day: Day): Tally =>
+  snapshot.answersByDay[day] ?? { answers: 0, correct: 0 };
+
+/** The server takes at most this many answers in one request (docs/API.md). */
+export const MAX_PER_REQUEST = 100;
+
+/**
+ * Batches never sent yet, of the same account and day, joined into one (up to the server's limit),
+ * so a run of answers goes in one request. A batch already tried keeps its id: the server may
+ * have applied it, and only that id makes a resend count once.
+ */
+export const compact = (outbox: readonly Batch[], newId: () => string): Batch[] =>
+  outbox.reduce<Batch[]>((out, b) => {
+    const last = out.at(-1);
+    if (
+      last &&
+      !last.tried &&
+      !b.tried &&
+      last.userId === b.userId &&
+      last.today === b.today &&
+      last.answers.length + b.answers.length <= MAX_PER_REQUEST
+    )
+      return [
+        ...out.slice(0, -1),
+        { ...last, id: newId(), answers: [...last.answers, ...b.answers] },
+      ];
+    return [...out, b];
+  }, []);
