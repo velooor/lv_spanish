@@ -99,6 +99,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Admins for the materials (user, 2026-12-15): only admins see and change «Материалы»; the owner always, others added and removed by email on that page [R19] — 2026-12-15; API, web and e2e tests
 - [x] Grammar: the sentence's translation shows from the start, grey and small under the sentence (user, 2026-12-15) [R6] — 2026-12-15
 - [x] Menu highlight off its tab after switching (user's screenshot, 2026-12-15): measured again when tabs resize or the admin tab arrives [DESIGN] — 2026-12-15; reproduced with a slow `/me` in a browser (highlight x 254 w 119 vs tab x 284 w 89), fixed to match
+- [x] Android: swipe sideways to switch screens (user, 2026-12-15) [R0 deviation, DESIGN] — 2026-12-15; unit tests for the gesture and the APK-only switching
 
 ## Backlog
 
