@@ -71,12 +71,24 @@ export interface Api {
   signInDev: (email: string) => Promise<SignedIn>;
   me: () => Promise<Account>;
   signOut: () => Promise<void>;
+  /** R19: who may change the materials (admins only). */
+  admins: () => Promise<Admins>;
+  addAdmin: (email: string) => Promise<Admins>;
+  removeAdmin: (email: string) => Promise<Admins>;
+}
+
+export interface Admins {
+  /** The owner (always an admin, cannot be removed); null when the server has none set. */
+  owner: string | null;
+  emails: string[];
 }
 
 export interface Account {
   id: number;
   email: string | null;
   name: string | null;
+  /** R19: may change the materials. Only `me` says it; sign-in answers leave it out. */
+  admin?: boolean;
 }
 export interface SignedIn {
   token: string;
@@ -147,6 +159,9 @@ export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i), au
     signOut: async () => {
       await call('POST', '/auth/logout', {});
     },
+    admins: () => call('GET', '/admins'),
+    addAdmin: (email) => call('POST', '/admins', { email }),
+    removeAdmin: (email) => call('DELETE', `/admins/${encodeURIComponent(email)}`),
   };
 };
 

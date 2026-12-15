@@ -40,6 +40,7 @@ import {
   userFromHeader,
   type VerifyIdToken,
 } from './auth.ts';
+import { addAdmin, isAdmin, listAdmins, removeAdmin, requireAdmin } from './admins.ts';
 import { type D1Like, q } from './db.ts';
 import { HttpError } from './errors.ts';
 import { createSession, getStats, saveAnswers } from './training.ts';
@@ -91,6 +92,10 @@ type App = Hono<{ Bindings: Env; Variables: { user: User } }>;
 
 /** Routes that work without a session. */
 const OPEN = new Set(['/api/auth/google', '/api/auth/dev']);
+/** Materials and the admin list: admins only (R19), except the topic list every learner trains on. */
+const ADMIN_ONLY = /^\/api\/(topics|words|import|prompts|schemas|admins)(\/|$)/;
+const needsAdmin = (method: string, path: string) =>
+  ADMIN_ONLY.test(path) && !(method === 'GET' && path === '/api/topics');
 
 export const createApp = ({ rng = Math.random, verifier = googleVerifier }: AppDeps = {}) => {
   const app: App = new Hono<{ Bindings: Env; Variables: { user: User } }>();
@@ -109,11 +114,17 @@ export const createApp = ({ rng = Math.random, verifier = googleVerifier }: AppD
   // Every other route needs a signed-in user (R17): materials are shared, progress is theirs.
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS' || OPEN.has(c.req.path)) return next();
-    c.set('user', await userFromHeader(q(c.env.DB), c.req.header('authorization')));
+    const user = await userFromHeader(q(c.env.DB), c.req.header('authorization'));
+    c.set('user', user);
+    if (needsAdmin(c.req.method, c.req.path))
+      await requireAdmin(q(c.env.DB), user, c.env.OWNER_EMAIL);
     return next();
   });
-  app.get('/me', (c) => c.json(c.var.user));
+  app.get('/me', async (c) =>
+    c.json({ ...c.var.user, admin: await isAdmin(q(c.env.DB), c.var.user, c.env.OWNER_EMAIL) }),
+  );
   contentRoutes(app);
+  adminRoutes(app);
   trainingRoutes(app, rng);
   app.all('*', () => {
     throw new HttpError(404, 'No such endpoint');
@@ -181,6 +192,21 @@ const contentRoutes = (app: App): void => {
     return c.json(await savePrompt(q(c.env.DB), kind, text, langOf(c.env)));
   });
   app.get('/schemas', async (c) => c.json(await listSchemas(q(c.env.DB), langOf(c.env))));
+};
+
+const adminBodySchema = z.strictObject({ email: z.email() });
+
+/** Who may change the materials (R19); the middleware already let only admins in. */
+const adminRoutes = (app: App): void => {
+  app.get('/admins', async (c) => c.json(await listAdmins(q(c.env.DB), c.env.OWNER_EMAIL)));
+  app.post('/admins', async (c) => {
+    const { email } = parse(adminBodySchema, await body(c.req.raw));
+    return c.json(await addAdmin(q(c.env.DB), email, c.var.user, c.env.OWNER_EMAIL));
+  });
+  app.delete('/admins/:email', async (c) => {
+    const email = parse(z.email(), decodeURIComponent(c.req.param('email')));
+    return c.json(await removeAdmin(q(c.env.DB), email, c.env.OWNER_EMAIL));
+  });
 };
 
 /** Sign-in with Google, sign-out, and the local-only dev sign-in (R17). */

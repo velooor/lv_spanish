@@ -13,7 +13,7 @@ export default defineConfig({
     { name: 'phone', use: { browserName: 'chromium', viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: `rm -rf ${STATE} && npx wrangler d1 migrations apply lv_spanish --local --persist-to ${STATE} && npx wrangler dev --local --port 8790 --persist-to ${STATE} --var DEV_LOGIN:1`,
+    command: `rm -rf ${STATE} && npx wrangler d1 migrations apply lv_spanish --local --persist-to ${STATE} && npx wrangler dev --local --port 8790 --persist-to ${STATE} --var DEV_LOGIN:1 --var OWNER_EMAIL:e2e@example.test`,
     cwd: '../api',
     url: 'http://localhost:8790/api/topics',
     reuseExistingServer: false,

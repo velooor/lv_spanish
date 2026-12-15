@@ -88,12 +88,18 @@ describe('Train', () => {
     expect(await screen.findByText('Здесь пока нечего учить')).toBeInTheDocument();
   });
 
-  it('invites to add a topic when there are none', async () => {
-    renderWith(<Train />, fakeApi({ topics: vi.fn(() => Promise.resolve([])) }));
+  it('invites an admin to add a topic when there are none', async () => {
+    renderWith(<Train admin />, fakeApi({ topics: vi.fn(() => Promise.resolve([])) }));
     expect(await screen.findByRole('link', { name: 'Открыть материалы' })).toHaveAttribute(
       'href',
       '#/admin',
     );
+  });
+
+  it('tells a learner that an admin adds the topics (R19)', async () => {
+    renderWith(<Train />, fakeApi({ topics: vi.fn(() => Promise.resolve([])) }));
+    expect(await screen.findByText(/Их добавляет администратор/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Открыть материалы' })).not.toBeInTheDocument();
   });
 
   it('remembers the mode and the topics on the device', async () => {

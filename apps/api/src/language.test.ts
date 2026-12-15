@@ -23,7 +23,7 @@ const call = async <T = unknown>(method: string, path: string, json?: unknown, l
           body: JSON.stringify(json),
           headers: { ...headers, 'content-type': 'application/json' },
         },
-    { DB, DEV_LOGIN: '1', LANGUAGE: language },
+    { DB, DEV_LOGIN: '1', LANGUAGE: language, OWNER_EMAIL: 'pl@example.test' },
   );
   return { status: res.status, body: (await res.json()) as T };
 };

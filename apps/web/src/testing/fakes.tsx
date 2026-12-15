@@ -72,7 +72,12 @@ export const fakeApi = (over: Partial<Api> = {}): Api => ({
   signInDev: vi.fn((email: string) =>
     Promise.resolve({ token: 'dev-token', user: { id: 2, email, name: email } }),
   ),
-  me: vi.fn(() => Promise.resolve({ id: 1, email: 'ana@example.test', name: 'Ana' })),
+  me: vi.fn(() => Promise.resolve({ id: 1, email: 'ana@example.test', name: 'Ana', admin: true })),
+  admins: vi.fn(() => Promise.resolve({ owner: 'ana@example.test', emails: [] })),
+  addAdmin: vi.fn((email: string) =>
+    Promise.resolve({ owner: 'ana@example.test', emails: [email.toLowerCase()] }),
+  ),
+  removeAdmin: vi.fn(() => Promise.resolve({ owner: 'ana@example.test', emails: [] })),
   signOut: vi.fn(() => Promise.resolve()),
   ...over,
 });
