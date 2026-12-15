@@ -43,6 +43,45 @@ describe('Nav (DESIGN.md)', () => {
     expect(screen.getByRole('link', { name: /Прогресс/ })).toHaveAttribute('aria-current', 'page');
     vi.restoreAllMocks();
   });
+
+  it('follows the tabs when they change size or number (user, 2026-12-15)', () => {
+    // A learner's menu becomes an admin's (one more tab) and the font loads late: the highlight
+    // must move with the tab, not stay where it was measured at the switch.
+    const watched: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: ResizeObserverCallback) {
+          watched.push(cb);
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(200);
+    const three = [
+      { id: 'train', label: 'Учить', icon: '✦' },
+      { id: 'settings', label: 'Настройки', icon: '⚙' },
+    ];
+    const { rerender } = render(<Nav items={three} current="settings" />);
+    const nav = screen.getByRole('navigation', { name: 'Разделы' });
+    expect(nav.style.getPropertyValue('--glide-x')).toBe('200px');
+    // One more tab: measured again.
+    left.mockReturnValue(150);
+    rerender(
+      <Nav
+        items={[three[0]!, { id: 'admin', label: 'Материалы', icon: '＋' }, three[1]!]}
+        current="settings"
+      />,
+    );
+    expect(nav.style.getPropertyValue('--glide-x')).toBe('150px');
+    // The tab resizes (font loaded): measured again.
+    left.mockReturnValue(160);
+    for (const cb of watched) cb([], {} as ResizeObserver);
+    expect(nav.style.getPropertyValue('--glide-x')).toBe('160px');
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('useCountUp', () => {

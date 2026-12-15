@@ -98,6 +98,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Big text or display size on the phone (user, 2026-12-15: a parent's phone): the menu stays on the screen with all labels, big words and numbers fit, buttons wrap instead of overlapping [R0, DESIGN] — 2026-12-15; checked at 320 px × 200 % text, 320 × 160, 360 × 130, 390 × 100 and desktop
 - [x] Admins for the materials (user, 2026-12-15): only admins see and change «Материалы»; the owner always, others added and removed by email on that page [R19] — 2026-12-15; API, web and e2e tests
 - [x] Grammar: the sentence's translation shows from the start, grey and small under the sentence (user, 2026-12-15) [R6] — 2026-12-15
+- [x] Menu highlight off its tab after switching (user's screenshot, 2026-12-15): measured again when tabs resize or the admin tab arrives [DESIGN] — 2026-12-15; reproduced with a slow `/me` in a browser (highlight x 254 w 119 vs tab x 284 w 89), fixed to match
 
 ## Backlog
 
