@@ -84,6 +84,12 @@ describe('background (DESIGN.md, user 2026-12-14)', () => {
     expect(polishIcon).toContain('fill="#dc143c"');
   });
 
+  it("shows Google's button without a white box on the dark page (user, 2026-12-15)", () => {
+    // The button is an iframe with a light page; a different color-scheme makes its backdrop opaque.
+    const rule = /\.google-button \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(rule).toContain('color-scheme: light');
+  });
+
   it('has the privacy policy Google needs to publish sign-in (R17)', () => {
     // Served at /privacy.html (the link in the Google sign-in branding, OPEN_QUESTIONS Q9).
     for (const text of ['Политика конфиденциальности', 'Privacy policy', 'Google', 'Cloudflare'])

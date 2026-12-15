@@ -734,6 +734,9 @@ a {
   display: flex;
   justify-content: center;
   min-height: 44px;
+  /* Google's button is an iframe with a light page; on our dark page (color-scheme: dark) the
+     browser paints an opaque white box behind a frame whose scheme differs (user, 2026-12-15). */
+  color-scheme: light;
 }
 .dev-sign-in {
   display: grid;
