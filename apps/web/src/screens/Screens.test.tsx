@@ -44,6 +44,17 @@ describe('Stats (R8)', () => {
 });
 
 describe('Settings (R12)', () => {
+  it('links to the newest APK on the web (user, 2026-12-15)', () => {
+    renderWith(<Settings />, fakeApi(), fakePlatform({ native: false }));
+    expect(
+      screen.getByRole('link', { name: 'Скачать приложение для Android (APK)' }),
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/velooor/lv_spanish/releases/latest/download/lv-espanol.apk',
+    );
+    expect(screen.queryByRole('button', { name: 'Обновить приложение' })).toBeNull();
+  });
+
   it('offers the upgrade only in the Android app', () => {
     const platform = fakePlatform({ native: true });
     renderWith(<Settings />, fakeApi(), platform);
@@ -86,6 +97,6 @@ describe('Settings (R12)', () => {
   it('says the web is always current', () => {
     renderWith(<Settings />);
     expect(screen.queryByRole('button', { name: 'Обновить приложение' })).not.toBeInTheDocument();
-    expect(screen.getByText('Веб-версия всегда последняя.')).toBeInTheDocument();
+    expect(screen.getByText(/Веб-версия всегда последняя/)).toBeInTheDocument();
   });
 });

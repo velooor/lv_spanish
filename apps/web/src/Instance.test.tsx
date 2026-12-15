@@ -57,6 +57,15 @@ describe('the Polish app', () => {
     );
   });
 
+  it('links the web page to the Polish APK', () => {
+    const p = fakePlatform({ native: false });
+    renderWith(<Settings />, fakeApi(), p, fakeAuth(p), INSTANCES.polish);
+    expect(screen.getByRole('link', { name: /Скачать приложение/ })).toHaveAttribute(
+      'href',
+      'https://github.com/velooor/lv_spanish/releases/latest/download/lv-polski.apk',
+    );
+  });
+
   it('checks a Polish import on the device and sends it to the server as pasted', async () => {
     const api = fakeApi();
     const r = await checkImport(api, 'words', 1, '{"items": [{"pl": "dom", "ru": "дом"}]}', POLISH);
