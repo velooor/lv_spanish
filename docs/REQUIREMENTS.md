@@ -55,3 +55,4 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
 ## Deviations (intentional)
 
 - R0 vs R12: the **Upgrade** button exists only in the Android app; the web page is always the latest version. (2026-12-14) Instead, the web Settings link to the newest APK of this app ("Скачать приложение для Android (APK)"), so a phone can install it (user, 2026-12-15).
+- R0: in the **Android app** a quick sideways swipe moves between screens in the nav's order (left: next, right: previous), like ← → on the web (user, 2026-12-15: "in apk: switch menu by swiping side"). Not on the web. A swipe that starts in a text field, a dialog or a sideways-scrolling row (the mode pills) is left to it.

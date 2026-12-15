@@ -4,6 +4,8 @@ import { Admin } from './admin/Admin.tsx';
 import { useApi } from './api.ts';
 import { useSignedIn } from './auth.ts';
 import { useKeys } from './keys.ts';
+import { usePlatform } from './platform.ts';
+import { useSwipe } from './swipe.ts';
 import { Nav } from './Nav.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { SignIn } from './screens/SignIn.tsx';
@@ -46,14 +48,18 @@ export const App = () => {
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
+  const move = (step: -1 | 1) => {
+    const here = fromHash(window.location.hash, screens);
+    const next = screens[screens.findIndex((s) => s.id === here) + step];
+    if (next) window.location.hash = `#/${next.id}`;
+  };
   // Keyboard (R15): ← and → move between screens, in the nav's order.
   useKeys((e) => {
     if (!signedIn || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-    const here = fromHash(window.location.hash, screens);
-    const i = screens.findIndex((s) => s.id === here) + (e.key === 'ArrowRight' ? 1 : -1);
-    const next = screens[i];
-    if (next) window.location.hash = `#/${next.id}`;
+    move(e.key === 'ArrowRight' ? 1 : -1);
   });
+  // The Android app: a sideways swipe does the same (user, 2026-12-15; a deviation from the web).
+  useSwipe(usePlatform().native && signedIn, move);
   // A learner who opens #/admin sees training (R19); an admin waits for /me before Materials.
   const shown: ScreenId = screen === 'admin' && me !== undefined && !admin ? 'train' : screen;
   return (
