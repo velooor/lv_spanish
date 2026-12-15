@@ -69,8 +69,11 @@ const GRAMMAR_COLS = 'id, topic_id AS topicId, sentence, answer, options, hint, 
 const VERB_COLS = 'id, topic_id AS topicId, infinitive, ru, tense, forms';
 
 /** Grammar items and verbs of the given topics, or of the whole bank when `topics` is null. */
+/** The most rows read from one table for the whole bank. */
+const BANK_LIMIT = 5000;
+
 const loadTasks = async (db: Q, topics: number[] | null) => {
-  const where = topics ? ` WHERE ${inTopics(topics.length)}` : ' LIMIT 5000';
+  const where = topics ? ` WHERE ${inTopics(topics.length)}` : ` LIMIT ${String(BANK_LIMIT)}`;
   const args = topics ?? [];
   const grammar = (
     await db.all<GrammarRow>(`SELECT ${GRAMMAR_COLS} FROM grammar_items${where}`, ...args)
@@ -89,16 +92,25 @@ export const createSession = async (
   language: Language,
 ): Promise<Session> => {
   const t = query.topics;
-  const words = await db.all<Word>(
-    `SELECT id, es, ru, note, topic_id AS topicId FROM words WHERE ${inTopics(t.length)}`,
-    ...t,
-  );
-  const { grammar, verbs } = await loadTasks(db, t);
+  // Each table is read once and the topics are picked in memory: reading the bank twice (and, in
+  // Mixed, every grammar item and verb twice) cost CPU the Worker does not have (2026-12-15).
   const bank = await db.all<WordRow>(
-    'SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT 5000',
+    `SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT ${String(BANK_LIMIT)}`,
   );
+  const inChosen = (x: { topicId: number | null }) => x.topicId !== null && t.includes(x.topicId);
+  const words: Word[] =
+    bank.length < BANK_LIMIT
+      ? bank.filter(inChosen)
+      : await db.all<Word>(
+          `SELECT id, es, ru, note, topic_id AS topicId FROM words WHERE ${inTopics(t.length)}`,
+          ...t,
+        );
   // Mixed: a word's related verb and grammar tasks may sit in another topic (R6).
   const related = query.mode === 'mixed' ? await loadTasks(db, null) : undefined;
+  const { grammar, verbs } =
+    related && related.grammar.length < BANK_LIMIT && related.verbs.length < BANK_LIMIT
+      ? { grammar: related.grammar.filter(inChosen), verbs: related.verbs.filter(inChosen) }
+      : await loadTasks(db, t);
   return buildSession({
     words,
     grammar,
