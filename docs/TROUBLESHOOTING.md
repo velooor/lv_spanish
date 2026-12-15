@@ -60,6 +60,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Web UI
 
+- **Android Google sign-in: `[16] Account reauth failed`** (Credential Manager). · No Android OAuth client matches the installed APK's package + signing SHA-1; here the debug key's SHA-1 had been registered as the release one. · Read the SHA-1 from the APK Google sees: `apksigner verify --print-certs <apk>` (release: `6E:2F:80:0F:…`; debug on this Mac: `C2:EF:80:C8:…`) and register an Android client per package and key in the same project as the web client. · 2026-12-15
+
 - **An SVG shows as a broken image** while the same file looks fine in an editor. · An XML comment containing `--` (e.g. a CSS variable name) makes the whole file invalid. · Never write `--` inside `<!-- -->`; check with `xmllint --noout file.svg`. · 2026-12-15
 
 - **A 3D flip card shows its back side mirrored, or both faces at once.** · `backdrop-filter` on a face breaks `backface-visibility: hidden` in Chromium. · The learn card's faces are solid (`#0e1220`, `backdrop-filter: none`); only flat heroes are glass. · 2026-12-14

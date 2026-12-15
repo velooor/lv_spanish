@@ -11,7 +11,7 @@ Things that need the user's decision or action. Claude logs them here instead of
 The Polish app (ADR 0003) is a second web address and a second Android package in the same Google project ("LV Language"). In <https://console.cloud.google.com/> → Google Auth Platform → **Clients**:
 
 1. Open the **web** client and add the authorised JavaScript origin `https://lv-polish.lv-api.workers.dev`. Save. (The same client id serves both apps, so the GitHub variable stays as it is.)
-2. **Create client → Android:** package `dev.lvpolish.app`, SHA-1 `C2:EF:80:C8:F4:90:36:EF:A4:D7:6F:20:2F:46:26:BF:12:D7:E9:D2` (the same release key).
+2. **Create client → Android:** package `dev.lvpolish.app`, SHA-1 `6E:2F:80:0F:E0:44:28:3A:77:42:F7:D9:65:4B:18:FF:5C:F4:D8:5A` (the release key, the same as the Spanish app's). For runs from Android Studio, another Android client with the debug SHA-1 `C2:EF:80:C8:F4:90:36:EF:A4:D7:6F:20:2F:46:26:BF:12:D7:E9:D2`.
 
 Nothing else: the Polish D1 exists (`lv_polish`, created 2026-12-15) and the first deploy creates the Worker `lv-polish`. Without step 1 the Polish site shows the sign-in page but Google refuses it; without step 2 the Polish APK's sign-in fails.
 
@@ -44,7 +44,7 @@ Done: project `lv-lanaguage` (the ID's typo is harmless), app name "LV Language"
 1. <https://console.cloud.google.com/> → a new project (e.g. "Español en marcha").
 2. **Google Auth Platform → Branding / Audience:** app name `LV Language` (user, 2026-12-15; it suits the Polish instance too), support and developer email; home page `https://lv-spanish.lv-api.workers.dev`, privacy policy `https://lv-spanish.lv-api.workers.dev/privacy.html`, authorised domain `lv-api.workers.dev`, no logo (a logo means brand review); audience **External**, then **Publish app** (so any Google account can sign in; only `email` and `profile` are used, so no review is needed).
 3. **Clients → Create client → Web application:** authorised JavaScript origins `https://lv-spanish.lv-api.workers.dev` and `http://localhost:8788`. Copy its **client id**.
-4. **Clients → Create client → Android:** package `dev.lvspanish.app`, SHA-1 `C2:EF:80:C8:F4:90:36:EF:A4:D7:6F:20:2F:46:26:BF:12:D7:E9:D2` (the release key). For runs from Android Studio, add a second Android client with the debug key's SHA-1 (Claude prints it once Android Studio has created `~/.android/debug.keystore`).
+4. **Clients → Create client → Android:** package `dev.lvspanish.app`, SHA-1 `6E:2F:80:0F:E0:44:28:3A:77:42:F7:D9:65:4B:18:FF:5C:F4:D8:5A` (the release key, read from the published APK). A second Android client with the debug SHA-1 `C2:EF:80:C8:F4:90:36:EF:A4:D7:6F:20:2F:46:26:BF:12:D7:E9:D2` serves runs from Android Studio. **Correction 2026-12-15:** this step first gave the debug SHA-1 as the release one, so the released APK failed with "[16] Account reauth failed" until the release client was added.
 5. GitHub: `! gh variable set GOOGLE_WEB_CLIENT_ID -R velooor/lv_spanish` (the web client id from step 3) and `! gh secret set OWNER_EMAIL -R velooor/lv_spanish` (your Google email; its first sign-in gets your current progress).
 
 ### Q5. Android signing key — 2026-12-14
