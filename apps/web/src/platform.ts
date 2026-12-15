@@ -1,6 +1,7 @@
 /** Device facts and side effects, injectable for tests. */
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { Capacitor } from '@capacitor/core';
+import { SPANISH } from '@lvs/domain';
 import { createContext, useContext } from 'react';
 import { nativeGoogleSignIn, webGoogleSignIn } from './google.ts';
 import { fetchLatestTag } from './version.ts';
@@ -33,12 +34,12 @@ export interface Platform {
 }
 
 /**
- * Speech in the learned language (`locale`, e.g. es-ES, pl-PL): the native text-to-speech in the Android app (its WebView has no speech of
+ * Speech in the learned language (`locale` of the language profile): the native text-to-speech in the Android app (its WebView has no speech of
  * its own), the browser's speechSynthesis on the web. Slightly slow, for a learner.
  */
 export const speaker = (
   native: boolean,
-  locale = 'es-ES',
+  locale = SPANISH.locale,
 ): ((text: string) => void) | undefined => {
   if (native)
     return (text) => {
@@ -63,7 +64,7 @@ export const localDay = (d: Date): string =>
 
 const copyText = (text: string): Promise<void> => navigator.clipboard.writeText(text);
 
-export const browserPlatform = (locale = 'es-ES'): Platform => {
+export const browserPlatform = (locale = SPANISH.locale): Platform => {
   const native = Capacitor.isNativePlatform();
   const speak = speaker(native, locale);
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;

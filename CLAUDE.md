@@ -26,6 +26,7 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian), and from the same
 - **Deploying:** CI deploys to production and releases the APK on every merge to `main` (user's rule, 2026-12-14). Claude never deploys by hand; finished work is shown on the local preview <http://localhost:8788> (`docs/WORKFLOW.md` §9).
 - **Watch CI in the background, without tokens:** after every push run `node tools/repo/src/ci.ts --wait` with `run_in_background` and carry on; never poll or sleep-loop. It reports when the run ends; fix any red job and push again. **Always in the background, never a foreground wait; when its completion notice arrives, report the result job by job, without being asked** (user's rule, 2026-12-14).
 - **Batch:** when several points are listed, do them all and answer point by point.
+- **Both apps by default:** every request is for both apps (Español en marcha and Krok po kroku: web, Worker, D1, APK) unless the user names one (user's rule, 2026-12-15). That includes data fixed by hand in production (both D1s). Details: `docs/WORKFLOW.md` §5.
 
 ## Enforced automatically
 
@@ -36,10 +37,11 @@ A personal app for learning Spanish (A1, Spanish ↔ Russian), and from the same
   - runs the tests;
   - requires docs and tests to have changed too;
   - checks size limits (this file ≤ 120 lines);
+  - asks for the other app's twin when only one app's file changed (`TWINS`: icons, backgrounds, Android icons);
   - stages new files (`.gitignore` decides what stays local);
   - rebuilds the web build and keeps the local preview on <http://localhost:8788> running (prints the URL).
 - Git: lefthook pre-commit (format, lint) and pre-push (refuses pushes to `main`, then typecheck and tests).
-- `tools/repo/src/claudeTree.test.ts` (the CLAUDE tree) and `ci.test.ts` (pipeline shape). ESLint with zero warnings, strict TypeScript, coverage gates.
+- `tools/repo/src/claudeTree.test.ts` (the CLAUDE tree), `ci.test.ts` (pipeline shape) and `instances.test.ts` (no one-app values in shared code; every app has its icon, Worker, D1, flavor and CI row). ESLint with zero warnings, strict TypeScript, coverage gates.
 
 ## Repo map
 

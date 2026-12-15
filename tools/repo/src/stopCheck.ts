@@ -39,6 +39,17 @@ export const APP_CODE = [
 ];
 export const PREVIEW_URL = 'http://localhost:8788';
 
+/**
+ * Files that exist once per app, with their twin in the other app (R18, ADR 0003). User's rule,
+ * 2026-12-15: a change is for both apps (web, Worker, D1, APK) unless the user names one.
+ */
+export const TWINS: readonly (readonly [string, string])[] = [
+  ['apps/web/public/icon.svg', 'apps/web/public/pl/icon.svg'],
+  ['apps/web/public/bg-flag.avif', 'apps/web/public/pl/bg-flag.svg'],
+  ['apps/web/assets', 'apps/web/android/app/src/polish/res'],
+  ['apps/web/android/app/src/main/res', 'apps/web/android/app/src/polish/res'],
+];
+
 export interface Run {
   status: number | null;
   out: string;
@@ -78,6 +89,17 @@ const codeProblems = (d: StopDeps, since: number): string[] => {
     );
   return problems;
 };
+
+/** One app's file changed, its twin in the other app did not. */
+const twinProblems = (d: StopDeps, since: number, twins = TWINS): string[] =>
+  twins.flatMap(([a, b]) => {
+    const [ca, cb] = [d.newest(a) > since, d.newest(b) > since];
+    if (ca === cb) return [];
+    const [changed, other] = ca ? [a, b] : [b, a];
+    return [
+      `${changed} changed, but its twin in the other app (${other}) did not. User's rule (2026-12-15): every change is for both apps (web, Worker, D1, APK) unless the user names one. Update the twin, or say which app the user asked for.`,
+    ];
+  });
 
 /** New files go under git (a learning app: no data guard, user 2026-12-14). */
 const stageNewFiles = (d: StopDeps): void => {
@@ -119,7 +141,7 @@ export const stopCheck = (stdin: string, d: StopDeps, builds = BUILDS): string =
   const problems = LIMITS.filter(
     ([f, unit, max]) => d.newest(f) > since && d.measure(f, unit) > max,
   ).map(([f, unit, max]) => `${f} is over ${String(max)} ${unit}: move details to docs/.`);
-  problems.push(...codeProblems(d, since));
+  problems.push(...codeProblems(d, since), ...twinProblems(d, since));
   if (existsSync(join(d.root, '.git'))) stageNewFiles(d);
   problems.push(...buildProblems(d, builds));
   if (problems.length === 0) {
