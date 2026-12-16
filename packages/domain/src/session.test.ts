@@ -22,6 +22,15 @@ const st = (p: Partial<ReviewState> = {}): ReviewState => ({
   ...p,
 });
 
+/** Progress where only these persons of a verb are due: fewer than three ask single forms. */
+const duePersons = (verbId: number, due: number[]): ProgressMap =>
+  new Map(
+    [0, 1, 2, 3, 4, 5].map((i) => [
+      progressKey('verb', verbId, `p${String(i)}`),
+      st(due.includes(i) ? { dueOn: TODAY } : {}),
+    ]),
+  );
+
 const input = (p: Partial<SessionInput> = {}): SessionInput => {
   const ws = words(6);
   return {
@@ -112,15 +121,12 @@ describe('buildSession — mixed', () => {
 
   it('mixes grammar and verbs in', () => {
     const s = buildSession(input({ words: [], bank: [], grammar: [grammar(1)], verbs: [verb(1)] }));
-    expect(types(s.exercises).sort()).toEqual([
-      'gap',
-      'verb',
-      'verb',
-      'verb',
-      'verb',
-      'verb',
-      'verb',
-    ]);
+    // A new verb comes as its whole table (user, 2026-12-16).
+    expect(types(s.exercises).sort()).toEqual(['gap', 'table']);
+    const two = buildSession(
+      input({ words: [], bank: [], verbs: [verb(1)], progress: duePersons(1, [0, 4]) }),
+    );
+    expect(types(two.exercises)).toEqual(['verb', 'verb']);
   });
 
   it('respects the size', () => {
@@ -223,8 +229,10 @@ describe('buildSession — exercises', () => {
   });
 
   it('offers the regular guess among verb options', () => {
-    const s = buildSession(input({ words: [], verbs: [verb(1)], mode: 'verbs' }));
-    expect(s.exercises).toHaveLength(6);
+    const s = buildSession(
+      input({ words: [], verbs: [verb(1)], mode: 'verbs', progress: duePersons(1, [0, 1]) }),
+    );
+    expect(s.exercises).toHaveLength(2);
     const yo = s.exercises.find((e) => e.type === 'verb' && e.direction === 'p0');
     expect(yo).toMatchObject({ answer: 'tengo', person: 'yo', tense: 'Presente' });
     expect(yo?.type === 'verb' && yo.options).toContain('teno');
@@ -346,5 +354,86 @@ describe('materialFor (R6, R20: one rule for the Worker and the offline app)', (
       });
       expect(a, mode).toEqual(b);
     }
+  });
+});
+
+describe('buildSession — verb tables (user, 2026-12-16: "fill the whole table")', () => {
+  it('asks a verb with three or more persons to go as one table, with regular guesses as decoys', () => {
+    const s = buildSession(input({ words: [], verbs: [verb(1), verb(2)], mode: 'verbs', size: 1 }));
+    expect(s.exercises).toHaveLength(1);
+    const t = s.exercises[0];
+    expect(t).toMatchObject({
+      type: 'table',
+      kind: 'verb',
+      infinitive: 'tener',
+      tense: 'Presente',
+      persons: ['yo', 'tú', 'él / ella / usted', 'nosotros', 'vosotros', 'ellos / ellas / ustedes'],
+      forms: ['tengo', 'tienes', 'tiene', 'tenemos', 'tenéis', 'tienen'],
+    });
+    if (t?.type !== 'table') return;
+    expect(t.tiles).toHaveLength(8);
+    const decoys = t.tiles.filter((x) => !t.forms.includes(x));
+    // "teno", "tenes", "tene", "tenen" are the regular guesses that differ from the real forms.
+    for (const d of decoys) expect(['teno', 'tenes', 'tene', 'tenen']).toContain(d);
+  });
+
+  it('keeps single forms for two due persons, and a table for three', () => {
+    const two = buildSession(
+      input({ words: [], verbs: [verb(1)], mode: 'verbs', progress: duePersons(1, [2, 5]) }),
+    );
+    expect(types(two.exercises)).toEqual(['verb', 'verb']);
+    const three = buildSession(
+      input({ words: [], verbs: [verb(1)], mode: 'verbs', progress: duePersons(1, [0, 2, 5]) }),
+    );
+    expect(types(three.exercises)).toEqual(['table']);
+  });
+
+  it('never asks a verb as a table and as a single form in one Mixed session', () => {
+    const tener = { ...words(1)[0]!, es: 'tener', ru: 'иметь' };
+    for (let seed = 1; seed < 20; seed++) {
+      const s = buildSession(
+        input({ words: [tener], bank: words(6), verbs: [verb(1)], rng: seeded(seed) }),
+      );
+      const asked = s.exercises.filter((e) => e.kind === 'verb');
+      const tables = asked.filter((e) => e.type === 'table');
+      expect(tables.length === 0 || asked.length === 1, String(seed)).toBe(true);
+    }
+  });
+});
+
+describe('buildSession — wrong options of the same type (user, 2026-12-16)', () => {
+  const typed = (id: number, type: 'noun' | 'verb' | null) => ({
+    ...words(1, 1, id)[0]!,
+    type,
+  });
+
+  it('answers a verb among verbs when the bank has enough of them', () => {
+    const verbsIn = [1, 2, 3, 4].map((i) => typed(i, 'verb'));
+    const nouns = [5, 6, 7, 8, 9].map((i) => typed(i, 'noun'));
+    const bank = [...verbsIn, ...nouns];
+    for (let seed = 1; seed < 10; seed++) {
+      const s = buildSession(
+        input({ words: bank, bank, mode: 'test', rng: seeded(seed), size: 40 }),
+      );
+      for (const e of s.exercises) {
+        if (e.type !== 'choice') continue;
+        const side = (w: (typeof bank)[number]) => (e.direction === 'es-ru' ? w.ru : w.es);
+        const type = bank.find((w) => w.id === e.itemId)?.type;
+        const sameType = bank.filter((w) => w.type === type).map(side);
+        for (const o of e.options) expect(sameType).toContain(o);
+      }
+    }
+  });
+
+  it('fills up with other words when a type has too few, and ignores the type when unknown', () => {
+    const bank = [
+      typed(1, 'verb'),
+      typed(2, 'verb'),
+      typed(3, 'noun'),
+      typed(4, null),
+      typed(5, 'noun'),
+    ];
+    const s = buildSession(input({ words: bank, bank, mode: 'test' }));
+    for (const e of s.exercises) if (e.type === 'choice') expect(e.options).toHaveLength(4);
   });
 });

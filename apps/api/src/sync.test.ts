@@ -57,15 +57,15 @@ interface Stats {
 let admin = '';
 let topicId = 0;
 const words = [
-  { es: 'hola', ru: 'привет' },
-  { es: 'adiós', ru: 'пока' },
+  { es: 'hola', ru: 'привет', type: 'phrase' },
+  { es: 'adiós', ru: 'пока', type: 'phrase' },
 ];
 
 beforeEach(async () => {
   DB = sqliteD1();
   admin = await signIn('admin@example.test');
   topicId = (await call<{ id: number }>('POST', '/topics', admin, { title: 'T' })).body.id;
-  await call('POST', '/import/words', admin, { topicId, items: words });
+  await call('POST', '/import', admin, { topicId, words });
 });
 
 const sync = (token: string, have = '') => call<Sync>('GET', `/sync${have}`, token);

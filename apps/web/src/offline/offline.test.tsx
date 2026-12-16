@@ -1,5 +1,5 @@
 /** R20: studying offline in the Android app and syncing back (user, 2026-12-15). */
-import { type Answer, SPANISH } from '@lvs/domain';
+import { type Answer, SPANISH, type Verb } from '@lvs/domain';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, type SyncData } from '../api.ts';
@@ -31,6 +31,7 @@ const fakeServer = () => {
     loseNextReply: false,
     userId: 1,
     materialsVersion: 3,
+    verbs: [] as Verb[],
     received: [] as { id?: string; today: string; answers: Answer[] }[],
     seen: new Set<string>(),
   };
@@ -60,7 +61,7 @@ const fakeServer = () => {
         progressVersion: count,
         ...(have.materials === s.materialsVersion
           ? {}
-          : { materials: { topics: [topic], words, grammar: [], verbs: [] } }),
+          : { materials: { topics: [topic], words, grammar: [], verbs: s.verbs } }),
         // The server's progress is not modelled: the device replays what it has not confirmed.
         ...(have.progress === count ? {} : { progress: [] }),
         all: { answers: count, correct: count },
@@ -121,6 +122,39 @@ describe('the copy on the device', () => {
     expect(stats.today).toEqual({ answers: 2, correct: 1 });
     expect(stats.total.learning).toBe(2);
     expect(stats.accuracy).toBe(0.5);
+  });
+
+  it('asks a verb table offline and keeps the answer of each person (user, 2026-12-16)', async () => {
+    const { s, api, offline } = setup();
+    s.verbs = [
+      {
+        id: 9,
+        topicId: 1,
+        infinitive: 'tener',
+        ru: 'иметь',
+        tense: 'presente',
+        forms: ['tengo', 'tienes', 'tiene', 'tenemos', 'tenéis', 'tienen'],
+      },
+    ];
+    await offline.sync();
+    s.down = true;
+    const session = await api.session([1], 'verbs', '2026-12-15');
+    expect(session.exercises).toEqual([expect.objectContaining({ type: 'table', itemId: 9 })]);
+    await api.answer(
+      '2026-12-15',
+      [0, 1, 2, 3, 4, 5].map((p) => ({
+        kind: 'verb' as const,
+        itemId: 9,
+        direction: `p${String(p)}`,
+        correct: p !== 3,
+      })),
+    );
+    expect((await api.stats('2026-12-15')).today).toEqual({ answers: 6, correct: 5 });
+    // Only the wrong person is due again today: one single form, no table.
+    const again = await api.session([1], 'verbs', '2026-12-15');
+    expect(again.exercises).toEqual([
+      expect.objectContaining({ type: 'verb', direction: 'p3', answer: 'tenemos' }),
+    ]);
   });
 
   it('asks only for what changed', async () => {
@@ -207,8 +241,8 @@ describe('no answer is lost (user, 2026-12-15)', () => {
   it('syncs after a change to the materials so the screen shows it', async () => {
     const { http, api } = setup();
     await api.createTopic('Nueva');
-    await api.importItems('words', 1, [], true);
-    await api.importItems('words', 1, [], false);
+    await api.importItems(1, { words: [] }, true);
+    await api.importItems(1, { words: [] }, false);
     expect(http.sync).toHaveBeenCalledTimes(2);
   });
 });

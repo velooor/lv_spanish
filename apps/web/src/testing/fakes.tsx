@@ -1,7 +1,6 @@
 /** A fake Api and Platform for screen tests (no network). */
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import type { Kind } from '@lvs/domain';
 import { vi } from 'vitest';
 import { type Api, ApiContext, type Topic } from '../api.ts';
 import { type Auth, AuthContext, createAuth, TOKEN_KEY } from '../auth.ts';
@@ -37,22 +36,16 @@ export const fakeApi = (over: Partial<Api> = {}): Api => ({
     Promise.resolve({ id, es: w.es, ru: w.ru, note: w.note ?? null, topicId: w.topicId }),
   ),
   deleteWord: vi.fn(() => Promise.resolve()),
-  importItems: vi.fn(() => Promise.resolve({ added: 1, items: ['hola — привет'], duplicates: [] })),
-  prompts: vi.fn(() =>
-    Promise.resolve([
-      { kind: 'words' as const, text: 'Words prompt', updatedAt: '' },
-      { kind: 'grammar' as const, text: 'Grammar prompt', updatedAt: '' },
-      { kind: 'verbs' as const, text: 'Verbs prompt', updatedAt: '' },
-    ]),
+  importItems: vi.fn(() =>
+    Promise.resolve({
+      added: { words: 1, grammar: 0, verbs: 0 },
+      items: ['hola — привет'],
+      duplicates: [],
+    }),
   ),
-  savePrompt: vi.fn((kind: Kind, text: string) => Promise.resolve({ kind, text, updatedAt: '' })),
-  schemas: vi.fn(() =>
-    Promise.resolve([
-      { kind: 'words' as const, json: '{"w":1}' },
-      { kind: 'grammar' as const, json: '{"g":1}' },
-      { kind: 'verbs' as const, json: '{"v":1}' },
-    ]),
-  ),
+  prompt: vi.fn(() => Promise.resolve({ text: 'Materials prompt', updatedAt: '' })),
+  savePrompt: vi.fn((text: string) => Promise.resolve({ text, updatedAt: '' })),
+  schema: vi.fn(() => Promise.resolve({ json: '{"s":1}' })),
   session: vi.fn(() => Promise.resolve({ practice: false, exercises: [] })),
   answer: vi.fn(() => Promise.resolve()),
   stats: vi.fn(() =>

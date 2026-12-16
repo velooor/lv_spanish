@@ -29,7 +29,7 @@ With accounts (R17, 2026-12-15) every page needs a Google sign-in, but any Googl
 
 ### Q8. First content (asked 2026-12-14)
 
-Which student's book and topic come first? An example of your homework helps tune the three AI prompts (`packages/domain/src/prompts.ts`, editable on the admin page).
+Which student's book and topic come first? An example of your homework helps tune the AI prompt (`packages/domain/src/prompts.ts`, editable on the admin page).
 
 ### Local tools (FYI)
 

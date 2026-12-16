@@ -1083,3 +1083,77 @@ a {
 .sheet:focus {
   outline: none;
 }
+
+/* ---- verb table (R6 Verbs; user, 2026-12-16: "fill the whole table") ----
+   Twins: rows take .option's ok/bad colours, the tiles are .tile, the slots .tile's shape. */
+.verb-table {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.verb-row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 38%) 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+.verb-person {
+  color: var(--muted);
+  font: 500 0.95rem var(--font-body);
+  overflow-wrap: anywhere;
+}
+.verb-slot {
+  min-height: 46px;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.03);
+  color: var(--text);
+  font: 650 1.1rem var(--font-display);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.3s;
+}
+.verb-slot.empty {
+  border-style: dashed;
+  color: var(--muted);
+}
+.verb-slot:disabled {
+  cursor: default;
+}
+.verb-row.ok .verb-slot {
+  border-color: var(--good);
+  background: rgb(52 211 153 / 0.12);
+  box-shadow: 0 0 18px rgb(52 211 153 / 0.35);
+  animation: pop 0.35s var(--ease);
+}
+.verb-row.bad .verb-slot {
+  border-color: var(--bad);
+  background: rgb(251 113 133 / 0.12);
+  text-decoration: line-through;
+  animation: shake 0.3s;
+}
+.verb-right {
+  grid-column: 2;
+  color: var(--good);
+  font: 650 1.05rem var(--font-display);
+}
+.verb-row .speak {
+  grid-column: 3;
+  grid-row: 1;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+.add-word {
+  margin: 0.5rem 0 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}

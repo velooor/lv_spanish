@@ -21,7 +21,7 @@ import {
   type Word,
 } from '@lvs/domain';
 import { placeholders, type Q } from './db.ts';
-import { listTopics, type WordRow } from './content.ts';
+import { listTopics, WORD_COLS, type WordRow } from './content.ts';
 
 interface ProgressRow extends ReviewState {
   kind: string;
@@ -90,9 +90,7 @@ const loadTasks = async (db: Q, topics: number[] | null) => {
 
 /** The whole bank in memory, when it is small enough (it is, by far: about 1,500 items today). */
 const loadBank = async (db: Q): Promise<Bank | null> => {
-  const words = await db.all<WordRow>(
-    `SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT ${String(BANK_LIMIT)}`,
-  );
+  const words = await db.all<WordRow>(`SELECT ${WORD_COLS} FROM words LIMIT ${String(BANK_LIMIT)}`);
   const { grammar, verbs } = await loadTasks(db, null);
   return words.length < BANK_LIMIT && grammar.length < BANK_LIMIT && verbs.length < BANK_LIMIT
     ? { words, grammar, verbs }
@@ -114,13 +112,11 @@ export const createSession = async (
     ? materialFor(bank, t, query.mode)
     : {
         words: await db.all<Word>(
-          `SELECT id, es, ru, note, topic_id AS topicId FROM words WHERE ${inTopics(t.length)}`,
+          `SELECT ${WORD_COLS} FROM words WHERE ${inTopics(t.length)}`,
           ...t,
         ),
         ...(await loadTasks(db, t)),
-        bank: await db.all<Word>(
-          `SELECT id, es, ru, note, topic_id AS topicId FROM words LIMIT ${String(BANK_LIMIT)}`,
-        ),
+        bank: await db.all<Word>(`SELECT ${WORD_COLS} FROM words LIMIT ${String(BANK_LIMIT)}`),
       };
   return buildSession({
     ...material,

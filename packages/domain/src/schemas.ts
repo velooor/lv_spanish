@@ -2,24 +2,35 @@
 import { z } from 'zod';
 import { isDay } from './dates.ts';
 import { type Language, SPANISH } from './language.ts';
+import { WORD_TYPES } from './model.ts';
 
+/** The sections of one import file (R2): words, grammar and verbs together (user, 2026-12-16). */
 export const KINDS = ['words', 'grammar', 'verbs'] as const;
 export type Kind = (typeof KINDS)[number];
-export const kindSchema = z.enum(KINDS);
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
-export const wordItemSchema = z.strictObject({
+const wordTypeSchema = z
+  .enum(WORD_TYPES)
+  .describe('What kind of word it is; a fixed expression of several words is "phrase"');
+
+/** A word typed by hand (R4): the type is optional there. */
+export const wordFieldsSchema = z.strictObject({
   es: text(200).describe('Spanish word or phrase, with the article for nouns: "el libro"'),
   ru: text(200).describe('Russian translation'),
+  type: wordTypeSchema.optional(),
   note: text(300).optional().describe('Optional: gender, plural, a short example'),
 });
+
+/** A word from the AI: the type is required (user, 2026-12-16: same-type options). */
+export const wordItemSchema = wordFieldsSchema.extend({ type: wordTypeSchema });
 
 /** Polish words come as "pl" in the AI's JSON and are stored like every word (`es`, ADR 0003). */
 const polishWordItemSchema = z
   .strictObject({
     pl: text(200).describe('Polish word or phrase in its dictionary form: "książka", "mówić"'),
     ru: text(200).describe('Russian translation'),
+    type: wordTypeSchema,
     note: text(300)
       .optional()
       .describe('Optional: gender (м. р., ж. р., ср. р.), an irregular form, a short example'),
@@ -71,7 +82,7 @@ const verbItemSchemaFor = (lang: Language) =>
   });
 export const verbItemSchema = verbItemSchemaFor(SPANISH);
 
-export type WordItem = z.infer<typeof wordItemSchema>;
+export type WordItem = z.input<typeof wordFieldsSchema>;
 export type GrammarItem = z.infer<typeof grammarItemSchema>;
 /** A verb of any language: `tense` is one of its tenses, `forms` keyed by its persons. */
 export interface VerbItem {
@@ -80,27 +91,48 @@ export interface VerbItem {
   tense: string;
   forms: Record<string, string>;
 }
+/** One import file, every section present (an empty one when the file has none). */
 export interface ImportItems {
   words: WordItem[];
   grammar: GrammarItem[];
   verbs: VerbItem[];
 }
 
-const itemSchemaFor = (kind: Kind, lang: Language) => {
-  if (kind === 'words') return lang.code === 'pl' ? polishWordItemSchema : wordItemSchema;
-  return kind === 'grammar' ? grammarItemSchemaFor(lang) : verbItemSchemaFor(lang);
-};
+const MAX_ITEMS = 500;
 
-/** The file an AI returns: `{ "items": [...] }`, for the language being learned. */
-export const importFileSchema = (kind: Kind, lang: Language = SPANISH) =>
-  z.strictObject({ items: z.array(itemSchemaFor(kind, lang)).min(1).max(500) });
+/**
+ * The file an AI returns (R2, user 2026-12-16: one JSON, one prompt, one schema):
+ * `{ "words": [...], "grammar": [...], "verbs": [...] }`, each section optional, at least one item.
+ */
+export const importFileSchema = (lang: Language = SPANISH) =>
+  z
+    .strictObject({
+      words: z
+        .array(lang.code === 'pl' ? polishWordItemSchema : wordItemSchema)
+        .max(MAX_ITEMS)
+        .optional()
+        .describe('Vocabulary of the topic'),
+      grammar: z
+        .array(grammarItemSchemaFor(lang))
+        .max(MAX_ITEMS)
+        .optional()
+        .describe('Fill-the-gap exercises on the grammar of the topic'),
+      verbs: z
+        .array(verbItemSchemaFor(lang))
+        .max(MAX_ITEMS)
+        .optional()
+        .describe('Verbs with their full conjugation, one item per verb and tense'),
+    })
+    .refine((f) => KINDS.some((k) => (f[k]?.length ?? 0) > 0), {
+      error: 'Nothing to import: "words", "grammar" and "verbs" are all missing or empty',
+    });
 
 /** The JSON Schema text given to the AI and stored in D1 (R3). */
-export const jsonSchemaFor = (kind: Kind, lang: Language = SPANISH): string =>
+export const jsonSchemaFor = (lang: Language = SPANISH): string =>
   JSON.stringify(
     {
-      title: `lv_${lang.name.toLowerCase()} ${kind} import`,
-      ...z.toJSONSchema(importFileSchema(kind, lang), { io: 'input', unrepresentable: 'any' }),
+      title: `lv_${lang.name.toLowerCase()} materials import`,
+      ...z.toJSONSchema(importFileSchema(lang), { io: 'input', unrepresentable: 'any' }),
     },
     null,
     2,
@@ -116,21 +148,24 @@ export const toIssues = (error: z.ZodError): Issue[] =>
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; issues: Issue[] };
 
-/** Parse pasted text: `{ "items": [...] }` or a bare array. */
-export const parseImport = <K extends Kind>(
-  kind: K,
-  raw: string,
-  lang: Language = SPANISH,
-): ParseResult<ImportItems[K]> => {
+/** Parse pasted text: `{ "words": [...], "grammar": [...], "verbs": [...] }`. */
+export const parseImport = (raw: string, lang: Language = SPANISH): ParseResult<ImportItems> => {
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch (e) {
     return { ok: false, issues: [{ path: '(json)', message: (e as Error).message }] };
   }
-  const r = importFileSchema(kind, lang).safeParse(Array.isArray(data) ? { items: data } : data);
+  const r = importFileSchema(lang).safeParse(data);
   return r.success
-    ? { ok: true, value: r.data.items as ImportItems[K] }
+    ? {
+        ok: true,
+        value: {
+          words: r.data.words ?? [],
+          grammar: r.data.grammar ?? [],
+          verbs: r.data.verbs ?? [],
+        },
+      }
     : { ok: false, issues: toIssues(r.error) };
 };
 
@@ -158,12 +193,15 @@ export const topicPatchSchema = z.strictObject({
   title: text(120).optional(),
   position: z.number().int().min(0).optional(),
 });
-export const wordCreateSchema = wordItemSchema.extend({ topicId: id.nullable().optional() });
-/** Edit a word: the same fields; a missing note clears it. */
-export const wordUpdateSchema = wordItemSchema.extend({ topicId: id.nullable() });
+export const wordCreateSchema = wordFieldsSchema.extend({ topicId: id.nullable().optional() });
+/** Edit a word: the same fields; a missing note or type clears it. */
+export const wordUpdateSchema = wordFieldsSchema.extend({ topicId: id.nullable() });
+/** `POST /api/import`: the pasted file's sections, checked against `importFileSchema` there. */
 export const importBodySchema = z.strictObject({
   topicId: id,
-  items: z.array(z.unknown()).min(1).max(500),
+  words: z.array(z.unknown()).max(MAX_ITEMS).optional(),
+  grammar: z.array(z.unknown()).max(MAX_ITEMS).optional(),
+  verbs: z.array(z.unknown()).max(MAX_ITEMS).optional(),
   dryRun: z.boolean().optional(),
 });
 export const promptPutSchema = z.strictObject({ text: z.string().trim().min(1).max(20000) });

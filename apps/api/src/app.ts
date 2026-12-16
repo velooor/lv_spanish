@@ -23,10 +23,9 @@ import {
   deleteTopic,
   deleteWord,
   updateWord,
+  getPrompt,
+  getSchema,
   importItems,
-  isKind,
-  listPrompts,
-  listSchemas,
   listTopics,
   listWords,
   savePrompt,
@@ -93,7 +92,7 @@ type App = Hono<{ Bindings: Env; Variables: { user: User } }>;
 /** Routes that work without a session. */
 const OPEN = new Set(['/api/auth/google', '/api/auth/dev']);
 /** Materials and the admin list: admins only (R19), except the topic list every learner trains on. */
-const ADMIN_ONLY = /^\/api\/(topics|words|import|prompts|schemas|admins)(\/|$)/;
+const ADMIN_ONLY = /^\/api\/(topics|words|import|prompt|schema|admins)(\/|$)/;
 const needsAdmin = (method: string, path: string) =>
   ADMIN_ONLY.test(path) && !(method === 'GET' && path === '/api/topics');
 
@@ -171,27 +170,18 @@ const contentRoutes = (app: App): void => {
     return c.json({ ok: true });
   });
 
-  app.post('/import/:kind', async (c) => {
-    const kind = c.req.param('kind');
-    if (!isKind(kind)) throw new HttpError(404, `Unknown kind ${kind}`);
-    return c.json(
-      await importItems(
-        q(c.env.DB),
-        kind,
-        parse(importBodySchema, await body(c.req.raw)),
-        langOf(c.env),
-      ),
-    );
-  });
+  app.post('/import', async (c) =>
+    c.json(
+      await importItems(q(c.env.DB), parse(importBodySchema, await body(c.req.raw)), langOf(c.env)),
+    ),
+  );
 
-  app.get('/prompts', async (c) => c.json(await listPrompts(q(c.env.DB), langOf(c.env))));
-  app.put('/prompts/:kind', async (c) => {
-    const kind = c.req.param('kind');
-    if (!isKind(kind)) throw new HttpError(404, `Unknown kind ${kind}`);
+  app.get('/prompt', async (c) => c.json(await getPrompt(q(c.env.DB), langOf(c.env))));
+  app.put('/prompt', async (c) => {
     const { text } = parse(promptPutSchema, await body(c.req.raw));
-    return c.json(await savePrompt(q(c.env.DB), kind, text, langOf(c.env)));
+    return c.json(await savePrompt(q(c.env.DB), text, langOf(c.env)));
   });
-  app.get('/schemas', async (c) => c.json(await listSchemas(q(c.env.DB), langOf(c.env))));
+  app.get('/schema', async (c) => c.json(await getSchema(q(c.env.DB), langOf(c.env))));
 };
 
 const adminBodySchema = z.strictObject({ email: z.email() });

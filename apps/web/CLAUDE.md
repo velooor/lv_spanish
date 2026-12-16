@@ -16,7 +16,7 @@
 | `src/screens/`     | Train (R5, R6), topic picker, Stats (R8), Settings (R12), SignIn (R17)                            |
 | `src/exercises/`   | One component per exercise type, and the 🔊 `Speak` button (R16)                                  |
 | `src/offline/`     | Offline study in the APK (R20): the device copy, the outbox, sync, «Офлайн» UI                    |
-| `src/admin/`       | Materials: topics, JSON import, prompts with copy buttons, manual word                            |
+| `src/admin/`       | Materials: topics, admins, one-JSON import, the prompt with copy buttons, words (list + add)      |
 | `src/api.ts`       | Client for docs/API.md, given through context (tests pass a fake)                                 |
 | `src/platform.ts`  | Date, clipboard, storage, native flag, version, speech (injectable)                               |
 | `src/version.ts`   | App versions (1.<run>) and the latest-release check (R12)                                         |

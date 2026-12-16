@@ -180,8 +180,8 @@ const materialsThenSync = (http: Api, sync: () => Promise<void>): Partial<Api> =
     createWord: thenSync(http.createWord),
     updateWord: thenSync(http.updateWord),
     deleteWord: thenSync(http.deleteWord),
-    importItems: async (kind, topicId, items, dryRun) => {
-      const r = await http.importItems(kind, topicId, items, dryRun);
+    importItems: async (topicId, file, dryRun) => {
+      const r = await http.importItems(topicId, file, dryRun);
       if (!dryRun) await sync();
       return r;
     },

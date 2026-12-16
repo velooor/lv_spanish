@@ -66,7 +66,7 @@ describe('Admin — topics (R1)', () => {
   });
 });
 
-describe('Admin — import (R2)', () => {
+describe('Admin — import (R2: one JSON, user 2026-12-16)', () => {
   const paste = (p: Awaited<ReturnType<typeof panel>>, text: string) => {
     fireEvent.change(p.getByRole('textbox', { name: /JSON от ИИ/ }), { target: { value: text } });
     fireEvent.click(p.getByRole('button', { name: 'Проверить' }));
@@ -75,37 +75,44 @@ describe('Admin — import (R2)', () => {
   it('shows field errors from the schema before calling the server', async () => {
     const { api } = renderWith(<Admin />);
     const p = await panel('Импорт JSON');
-    paste(p, '{"items":[{"es":"hola"}]}');
-    expect(await p.findByText('items.0.ru:')).toBeInTheDocument();
+    paste(p, '{"words":[{"es":"hola","type":"phrase"}]}');
+    expect(await p.findByText('words.0.ru:')).toBeInTheDocument();
     expect(api.importItems).not.toHaveBeenCalled();
   });
 
-  it('previews with a dry run, then saves to the chosen topic and kind', async () => {
+  it('previews words, grammar and verbs with a dry run, then saves them to the chosen topic', async () => {
     const api = fakeApi({
       importItems: vi.fn(() =>
-        Promise.resolve({ added: 1, items: ['Yo [soy].'], duplicates: ['Tú [eres].'] }),
+        Promise.resolve({
+          added: { words: 1, grammar: 1, verbs: 0 },
+          items: ['hola — привет', 'Yo [soy].'],
+          duplicates: ['Tú [eres].'],
+        }),
       ),
     });
     renderWith(<Admin />, api);
     const p = await panel('Импорт JSON');
     fireEvent.change(p.getByRole('combobox', { name: 'Тема' }), { target: { value: '2' } });
-    fireEvent.click(p.getByRole('button', { name: 'Грамматика' }));
-    const item = { sentence: 'Yo ___.', answer: 'soy', wrong: ['es', 'eres'] };
-    paste(p, JSON.stringify([item]));
+    const file = {
+      words: [{ es: 'hola', ru: 'привет', type: 'phrase' }],
+      grammar: [{ sentence: 'Yo ___.', answer: 'soy', wrong: ['es', 'eres'] }],
+    };
+    paste(p, JSON.stringify(file));
     expect(await p.findByText('Tú [eres]. — повтор')).toBeInTheDocument();
-    expect(api.importItems).toHaveBeenCalledWith('grammar', 2, [item], true);
-    fireEvent.click(p.getByRole('button', { name: 'Сохранить 1' }));
+    expect(p.getByText(/слова: 1, грамматика: 1, глаголы: 0/)).toBeInTheDocument();
+    expect(api.importItems).toHaveBeenCalledWith(2, file, true);
+    fireEvent.click(p.getByRole('button', { name: 'Сохранить 2' }));
     await waitFor(() => {
-      expect(api.importItems).toHaveBeenLastCalledWith('grammar', 2, [item], false);
+      expect(api.importItems).toHaveBeenLastCalledWith(2, file, false);
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('Добавлено: 1');
+    expect(await screen.findByRole('status')).toHaveTextContent('Добавлено: 2');
   });
 
   it('shows server-side issues of a dry run', async () => {
     const err = new ApiError('Topic 1 not found', 404, [{ path: 'topicId', message: 'missing' }]);
     renderWith(<Admin />, fakeApi({ importItems: vi.fn(() => Promise.reject(err)) }));
     const p = await panel('Импорт JSON');
-    paste(p, '[{"es":"a","ru":"b"}]');
+    paste(p, '{"words":[{"es":"a","ru":"b","type":"noun"}]}');
     expect(await p.findByText('missing')).toBeInTheDocument();
   });
 
@@ -115,37 +122,33 @@ describe('Admin — import (R2)', () => {
   });
 });
 
-describe('Admin — prompts (R3)', () => {
+describe('Admin — prompt (R3: one prompt, user 2026-12-16)', () => {
   it('copies the prompt, the schema and both, and saves edits', async () => {
     const { api, platform } = renderWith(<Admin />);
-    const p = await panel('Промпты для ИИ');
+    const p = await panel('Промпт для ИИ');
     const box = p.getByRole('textbox', { name: 'Текст промпта' });
     await waitFor(() => {
-      expect(box).toHaveValue('Words prompt');
+      expect(box).toHaveValue('Materials prompt');
     });
     fireEvent.click(p.getByRole('button', { name: 'Копировать схему' }));
-    expect(platform.copy).toHaveBeenCalledWith('{"w":1}');
-    fireEvent.click(p.getByRole('button', { name: 'Глаголы' }));
-    await waitFor(() => {
-      expect(box).toHaveValue('Verbs prompt');
-    });
+    expect(platform.copy).toHaveBeenCalledWith('{"s":1}');
     fireEvent.click(p.getByRole('button', { name: 'Копировать промпт' }));
-    expect(platform.copy).toHaveBeenCalledWith('Verbs prompt');
+    expect(platform.copy).toHaveBeenCalledWith('Materials prompt');
     fireEvent.click(p.getByRole('button', { name: 'Копировать промпт + схему' }));
-    expect(platform.copy).toHaveBeenCalledWith(withSchema('Verbs prompt', '{"v":1}'));
+    expect(platform.copy).toHaveBeenCalledWith(withSchema('Materials prompt', '{"s":1}'));
     expect(await screen.findByRole('status')).toHaveTextContent('скопирован');
 
     expect(p.getByRole('button', { name: 'Сохранить промпт' })).toBeDisabled();
     fireEvent.change(box, { target: { value: 'Better' } });
     fireEvent.click(p.getByRole('button', { name: 'Сохранить промпт' }));
     await waitFor(() => {
-      expect(api.savePrompt).toHaveBeenCalledWith('verbs', 'Better');
+      expect(api.savePrompt).toHaveBeenCalledWith('Better');
     });
   });
 
-  it('reports prompts that fail to load', async () => {
-    renderWith(<Admin />, fakeApi({ prompts: vi.fn(() => Promise.reject(new Error('nope'))) }));
-    expect(await screen.findByText(/Не удалось загрузить промпты: nope/)).toBeInTheDocument();
+  it('reports a prompt that fails to load', async () => {
+    renderWith(<Admin />, fakeApi({ prompt: vi.fn(() => Promise.reject(new Error('nope'))) }));
+    expect(await screen.findByText(/Не удалось загрузить промпт: nope/)).toBeInTheDocument();
   });
 
   it('joins prompt and schema', () => {
@@ -153,35 +156,60 @@ describe('Admin — prompts (R3)', () => {
   });
 });
 
-describe('Admin — manual word (R4)', () => {
-  it('adds a word to the bank only or to a topic', async () => {
-    const { api } = renderWith(<Admin />);
-    const p = await panel('Добавить слово');
-    fireEvent.change(p.getByRole('textbox', { name: 'По-испански' }), {
-      target: { value: ' el libro ' },
-    });
-    fireEvent.change(p.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'книга' } });
-    fireEvent.click(p.getByRole('button', { name: 'Добавить слово' }));
-    await waitFor(() => {
-      expect(api.createWord).toHaveBeenCalledWith({ es: 'el libro', ru: 'книга', topicId: null });
-    });
-    await waitFor(() => {
-      expect(p.getByRole('textbox', { name: 'По-испански' })).toHaveValue('');
-    });
+describe('Admin — layout (user, 2026-12-16)', () => {
+  it('puts the admins before the long word list, which comes last', async () => {
+    renderWith(<Admin />);
+    await screen.findByRole('heading', { name: 'Слова' });
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf('Администраторы')).toBeLessThan(headings.indexOf('Импорт JSON'));
+    expect(headings.at(-1)).toBe('Слова');
+  });
+});
 
-    fireEvent.change(p.getByRole('textbox', { name: 'По-испански' }), {
-      target: { value: 'la mesa' },
+describe('Admin — words: one topic list for showing and adding (R4, R14; user 2026-12-16)', () => {
+  const addForm = (p: Awaited<ReturnType<typeof panel>>) =>
+    within(p.getByRole('form', { name: 'Добавить слово' }));
+
+  it('adds a word to the shown topic and shows it at once', async () => {
+    const { api } = renderWith(<Admin />);
+    const p = await panel('Слова');
+    await p.findByText('hola');
+    const calls = vi.mocked(api.words).mock.calls.length;
+    const f = addForm(p);
+    fireEvent.change(f.getByRole('textbox', { name: 'Слово' }), { target: { value: ' comer ' } });
+    fireEvent.change(f.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'есть' } });
+    fireEvent.change(f.getByRole('combobox', { name: 'Часть речи' }), {
+      target: { value: 'verb' },
     });
-    fireEvent.change(p.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'стол' } });
-    fireEvent.change(p.getByRole('textbox', { name: /Заметка/ }), { target: { value: 'f.' } });
-    fireEvent.change(p.getByRole('combobox', { name: 'Куда' }), { target: { value: '2' } });
-    fireEvent.click(p.getByRole('button', { name: 'Добавить слово' }));
+    fireEvent.click(f.getByRole('button', { name: 'Добавить слово' }));
+    await waitFor(() => {
+      expect(api.createWord).toHaveBeenCalledWith({
+        es: 'comer',
+        ru: 'есть',
+        type: 'verb',
+        topicId: 1,
+      });
+    });
+    // The list asks again at once (no page reload needed).
+    await waitFor(() => {
+      expect(vi.mocked(api.words).mock.calls.length).toBeGreaterThan(calls);
+    });
+    expect(f.getByRole('textbox', { name: 'Слово' })).toHaveValue('');
+
+    fireEvent.change(p.getByRole('combobox', { name: 'Тема' }), { target: { value: 'none' } });
+    await waitFor(() => {
+      expect(api.words).toHaveBeenLastCalledWith('none');
+    });
+    fireEvent.change(f.getByRole('textbox', { name: 'Слово' }), { target: { value: 'la mesa' } });
+    fireEvent.change(f.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'стол' } });
+    fireEvent.change(f.getByRole('textbox', { name: /Заметка/ }), { target: { value: 'f.' } });
+    fireEvent.click(f.getByRole('button', { name: 'Добавить слово' }));
     await waitFor(() => {
       expect(api.createWord).toHaveBeenLastCalledWith({
         es: 'la mesa',
         ru: 'стол',
         note: 'f.',
-        topicId: 2,
+        topicId: null,
       });
     });
   });
@@ -191,29 +219,28 @@ describe('Admin — manual word (R4)', () => {
       <Admin />,
       fakeApi({ createWord: vi.fn(() => Promise.reject(new Error('already in the bank'))) }),
     );
-    const p = await panel('Добавить слово');
-    fireEvent.change(p.getByRole('textbox', { name: 'По-испански' }), {
-      target: { value: 'hola' },
-    });
-    fireEvent.change(p.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'привет' } });
-    fireEvent.click(p.getByRole('button', { name: 'Добавить слово' }));
+    const f = addForm(await panel('Слова'));
+    fireEvent.change(f.getByRole('textbox', { name: 'Слово' }), { target: { value: 'hola' } });
+    fireEvent.change(f.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'привет' } });
+    fireEvent.click(f.getByRole('button', { name: 'Добавить слово' }));
     expect(await screen.findByRole('status')).toHaveTextContent('already in the bank');
-    expect(p.getByRole('textbox', { name: 'По-испански' })).toHaveValue('hola');
+    expect(f.getByRole('textbox', { name: 'Слово' })).toHaveValue('hola');
   });
-});
 
-describe('Admin — words of a topic', () => {
   it('lists, edits, moves and deletes words', async () => {
     const { api } = renderWith(<Admin />);
     const p = await panel('Слова');
     expect(await p.findByText('hola')).toBeInTheDocument();
     expect(api.words).toHaveBeenCalledWith(1);
+    const edit = () => within(p.getByRole('form', { name: 'Изменить слово' }));
 
     fireEvent.click(p.getAllByRole('button', { name: 'Изменить' })[1]!);
-    fireEvent.change(p.getByRole('textbox', { name: 'Перевод' }), { target: { value: 'учебник' } });
-    fireEvent.change(p.getByRole('textbox', { name: 'Заметка' }), { target: { value: '' } });
-    fireEvent.change(p.getByRole('combobox', { name: 'Тема' }), { target: { value: '' } });
-    fireEvent.click(p.getByRole('button', { name: 'Сохранить' }));
+    fireEvent.change(edit().getByRole('textbox', { name: 'Перевод' }), {
+      target: { value: 'учебник' },
+    });
+    fireEvent.change(edit().getByRole('textbox', { name: /Заметка/ }), { target: { value: '' } });
+    fireEvent.change(edit().getByRole('combobox', { name: 'Тема' }), { target: { value: '' } });
+    fireEvent.click(edit().getByRole('button', { name: 'Сохранить' }));
     await waitFor(() => {
       expect(api.updateWord).toHaveBeenCalledWith(2, {
         es: 'el libro',
@@ -223,14 +250,20 @@ describe('Admin — words of a topic', () => {
     });
 
     fireEvent.click(p.getAllByRole('button', { name: 'Изменить' })[0]!);
-    fireEvent.change(p.getByRole('textbox', { name: 'Заметка' }), { target: { value: 'saludo' } });
-    fireEvent.change(p.getByRole('combobox', { name: 'Тема' }), { target: { value: '2' } });
-    fireEvent.click(p.getByRole('button', { name: 'Сохранить' }));
+    fireEvent.change(edit().getByRole('textbox', { name: /Заметка/ }), {
+      target: { value: 'saludo' },
+    });
+    fireEvent.change(edit().getByRole('combobox', { name: 'Часть речи' }), {
+      target: { value: 'phrase' },
+    });
+    fireEvent.change(edit().getByRole('combobox', { name: 'Тема' }), { target: { value: '2' } });
+    fireEvent.click(edit().getByRole('button', { name: 'Сохранить' }));
     await waitFor(() => {
       expect(api.updateWord).toHaveBeenLastCalledWith(1, {
         es: 'hola',
         ru: 'привет',
         note: 'saludo',
+        type: 'phrase',
         topicId: 2,
       });
     });
@@ -248,11 +281,22 @@ describe('Admin — words of a topic', () => {
     await waitFor(() => {
       expect(api.deleteWord).toHaveBeenCalledWith(1);
     });
+  });
 
-    fireEvent.change(p.getByRole('combobox', { name: 'Показать' }), { target: { value: 'none' } });
-    await waitFor(() => {
-      expect(api.words).toHaveBeenLastCalledWith('none');
-    });
+  it('shows the word type in the list', async () => {
+    renderWith(
+      <Admin />,
+      fakeApi({
+        words: vi.fn(() =>
+          Promise.resolve([
+            { id: 1, es: 'comer', ru: 'есть', note: null, topicId: 1, type: 'verb' as const },
+          ]),
+        ),
+      }),
+    );
+    expect(
+      await (await panel('Слова')).findByText('глагол', { selector: '.meta' }),
+    ).toBeInTheDocument();
   });
 
   it('shows empty and failed lists', async () => {

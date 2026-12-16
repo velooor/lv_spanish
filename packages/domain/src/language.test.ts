@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { languageFor, POLISH, SPANISH } from './language.ts';
 import type { Verb, Word } from './model.ts';
-import {
-  DEFAULT_PROMPTS,
-  defaultPrompts,
-  PL_PROMPT_EXAMPLES,
-  previousPrompts,
-  PREVIOUS_PROMPTS,
-  promptWithSchema,
-} from './prompts.ts';
+import { DEFAULT_PROMPT, defaultPrompt, PROMPT_EXAMPLES, promptWithSchema } from './prompts.ts';
 import { seeded } from './random.ts';
-import { importFileSchema, jsonSchemaFor, KINDS, parseImport } from './schemas.ts';
+import { importFileSchema, jsonSchemaFor, parseImport } from './schemas.ts';
 import { buildSession, relatedTo } from './session.ts';
 import { TODAY } from './testing.ts';
 
@@ -40,51 +33,53 @@ describe('languageFor', () => {
 
 describe('Polish imports', () => {
   it('takes words as "pl" and stores them like every word', () => {
-    const r = parseImport('words', '[{"pl": "książka", "ru": "книга", "note": "ж. р."}]', POLISH);
-    expect(r).toEqual({ ok: true, value: [{ es: 'książka', ru: 'книга', note: 'ж. р.' }] });
+    const r = parseImport(
+      '{"words": [{"pl": "książka", "ru": "книга", "type": "noun", "note": "ж. р."}]}',
+      POLISH,
+    );
+    expect(r.ok && r.value.words).toEqual([
+      { es: 'książka', ru: 'книга', type: 'noun', note: 'ж. р.' },
+    ]);
   });
 
   it('refuses a Spanish word file and Spanish verbs', () => {
-    expect(parseImport('words', '[{"es": "el libro", "ru": "книга"}]', POLISH).ok).toBe(false);
-    const spanishVerb = JSON.stringify([
-      {
-        infinitive: 'tener',
-        ru: 'иметь',
-        tense: 'presente',
-        forms: { yo: 'a', tu: 'a', el: 'a', nosotros: 'a', vosotros: 'a', ellos: 'a' },
-      },
-    ]);
-    expect(parseImport('verbs', spanishVerb, POLISH).ok).toBe(false);
-    expect(parseImport('verbs', spanishVerb).ok).toBe(true);
+    expect(
+      parseImport('{"words": [{"es": "el libro", "ru": "книга", "type": "noun"}]}', POLISH).ok,
+    ).toBe(false);
+    const spanishVerb = JSON.stringify({
+      verbs: [
+        {
+          infinitive: 'tener',
+          ru: 'иметь',
+          tense: 'presente',
+          forms: { yo: 'a', tu: 'a', el: 'a', nosotros: 'a', vosotros: 'a', ellos: 'a' },
+        },
+      ],
+    });
+    expect(parseImport(spanishVerb, POLISH).ok).toBe(false);
+    expect(parseImport(spanishVerb).ok).toBe(true);
   });
 
-  it('accepts every Polish prompt example, and each prompt shows them', () => {
-    const prompts = defaultPrompts(POLISH);
-    for (const kind of KINDS) {
-      expect(
-        importFileSchema(kind, POLISH).safeParse({ items: PL_PROMPT_EXAMPLES[kind] }).success,
-      ).toBe(true);
-      expect(prompts[kind]).toContain('I am learning Polish (level A1)');
-      expect(prompts[kind]).toContain(JSON.stringify(PL_PROMPT_EXAMPLES[kind][0]));
-    }
+  it('accepts the Polish prompt example, and the prompt shows it', () => {
+    const prompt = defaultPrompt(POLISH);
+    expect(importFileSchema(POLISH).safeParse(PROMPT_EXAMPLES.pl).success).toBe(true);
+    expect(prompt).toContain('I am learning Polish (level A1)');
+    expect(prompt).toContain('"pl": "książka"');
   });
 
   it('gives the AI a Polish JSON Schema: "pl" words, Polish persons and tenses', () => {
-    const words = jsonSchemaFor('words', POLISH);
-    expect(words).toContain('"title": "lv_polish words import"');
-    expect(words).toContain('"pl"');
-    const verbs = jsonSchemaFor('verbs', POLISH);
+    const schema = jsonSchemaFor(POLISH);
+    expect(schema).toContain('"title": "lv_polish materials import"');
+    expect(schema).toContain('"pl"');
     for (const s of ['"ja"', '"oni"', '"terazniejszy"', '"przeszly"', '"przyszly"'])
-      expect(verbs).toContain(s);
-    expect(verbs).not.toContain('"yo"');
-    expect(promptWithSchema('P', 'verbs', POLISH)).toContain('lv_polish verbs import');
+      expect(schema).toContain(s);
+    expect(schema).not.toContain('"yo"');
+    expect(promptWithSchema('P', POLISH)).toContain('lv_polish materials import');
   });
 
-  it('keeps the Spanish prompts and schemas exactly as they were', () => {
-    expect(defaultPrompts(SPANISH)).toEqual(DEFAULT_PROMPTS);
-    expect(previousPrompts(SPANISH)).toBe(PREVIOUS_PROMPTS);
-    expect(previousPrompts(POLISH)).toEqual({ words: [], grammar: [], verbs: [] });
-    expect(jsonSchemaFor('words')).toContain('"title": "lv_spanish words import"');
+  it('keeps the Spanish prompt and schema the default', () => {
+    expect(defaultPrompt(SPANISH)).toBe(DEFAULT_PROMPT);
+    expect(jsonSchemaFor()).toContain('"title": "lv_spanish materials import"');
   });
 });
 
@@ -102,13 +97,43 @@ describe('Polish sessions', () => {
       size: 6,
       rng: seeded(3),
     });
-    const tasks = s.exercises.flatMap((e) => (e.type === 'verb' ? [e] : []));
-    expect(tasks.length).toBeGreaterThan(0);
-    for (const t of tasks) {
-      expect(t.tense).toBe('Czas teraźniejszy');
-      expect(['ja', 'ty', 'on / ona / ono', 'my', 'wy', 'oni / one']).toContain(t.person);
-      expect(mieć.forms).toEqual(expect.arrayContaining(t.options));
-    }
+    expect(s.exercises).toHaveLength(1);
+    const table = s.exercises[0];
+    expect(table).toMatchObject({
+      type: 'table',
+      tense: 'Czas teraźniejszy',
+      persons: ['ja', 'ty', 'on / ona / ono', 'my', 'wy', 'oni / one'],
+      forms: mieć.forms,
+    });
+    // No regular guess in Polish, and no other tense of mieć: the tiles are its own forms.
+    expect(table?.type === 'table' && [...table.tiles].sort()).toEqual([...mieć.forms].sort());
+  });
+
+  it('takes wrong tiles from the same verb in another tense', () => {
+    const past: Verb = {
+      ...mieć,
+      id: 2,
+      tense: 'przeszly',
+      forms: ['miałem', 'miałeś', 'miał', 'mieliśmy', 'mieliście', 'mieli'],
+    };
+    const s = buildSession({
+      words: [],
+      grammar: [],
+      verbs: [mieć, past],
+      bank: [],
+      progress: new Map(),
+      language: POLISH,
+      mode: 'verbs',
+      today: TODAY,
+      size: 1,
+      rng: seeded(3),
+    });
+    const t = s.exercises[0];
+    expect(t?.type === 'table' && t.tiles).toHaveLength(8);
+    const decoys = t?.type === 'table' ? t.tiles.filter((x) => !t.forms.includes(x)) : [];
+    const other = t?.itemId === 1 ? past.forms : mieć.forms;
+    expect(decoys).toHaveLength(2);
+    for (const d of decoys) expect(other).toContain(d);
   });
 
   it('shows an unknown stored tense as it is', () => {
@@ -124,7 +149,7 @@ describe('Polish sessions', () => {
       size: 1,
       rng: seeded(3),
     });
-    expect(s.exercises[0]).toMatchObject({ type: 'verb', tense: 'tryb' });
+    expect(s.exercises[0]).toMatchObject({ type: 'table', tense: 'tryb' });
   });
 
   it('links a Polish word to its verb (no articles to strip)', () => {

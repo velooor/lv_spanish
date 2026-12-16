@@ -3,6 +3,7 @@ import type { Answer, Exercise } from '@lvs/domain';
 import { Options } from './Options.tsx';
 import { LearnCard } from './LearnCard.tsx';
 import { MatchRound } from './MatchRound.tsx';
+import { VerbTable } from './VerbTable.tsx';
 import { Speak } from './Speak.tsx';
 import { useLanguage } from '../instance.ts';
 
@@ -15,7 +16,7 @@ interface Props {
 export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
   const language = useLanguage();
   const one = (correct: boolean) => {
-    if (e.type !== 'learn' && e.type !== 'match')
+    if (e.type !== 'learn' && e.type !== 'match' && e.type !== 'table')
       onAnswers([{ kind: e.kind, itemId: e.itemId, direction: e.direction, correct }]);
   };
   switch (e.type) {
@@ -23,6 +24,8 @@ export const ExerciseView = ({ exercise: e, onAnswers, onNext }: Props) => {
       return <LearnCard card={e} onNext={onNext} />;
     case 'match':
       return <MatchRound round={e} onAnswers={onAnswers} onNext={onNext} />;
+    case 'table':
+      return <VerbTable table={e} onAnswers={onAnswers} onNext={onNext} />;
     case 'choice':
       return (
         <section className="card" aria-label="Выберите перевод">

@@ -14,6 +14,42 @@ describe('Speak (pronunciation, R16)', () => {
     expect(speak).toHaveBeenLastCalledWith('buenos días');
   });
 
+  it('says a whole verb table with S after the check, and each row by its own button', () => {
+    const speak = vi.fn();
+    const forms = ['tengo', 'tienes', 'tiene', 'tenemos', 'tenéis', 'tienen'];
+    renderWith(
+      <ExerciseView
+        exercise={{
+          type: 'table',
+          kind: 'verb',
+          itemId: 1,
+          infinitive: 'tener',
+          ru: 'иметь',
+          tense: 'Presente',
+          persons: ['yo', 'tú', 'él / ella / usted', 'nosotros', 'vosotros', 'ellos / ellas'],
+          forms,
+          tiles: forms,
+        }}
+        onAnswers={vi.fn()}
+        onNext={vi.fn()}
+      />,
+      fakeApi(),
+      fakePlatform({ speak }),
+    );
+    // Nothing to hear before the check: it would give the forms away.
+    fireEvent.keyDown(document.body, { code: 'KeyS', key: 's' });
+    expect(speak).not.toHaveBeenCalled();
+    for (const f of forms) fireEvent.click(screen.getByRole('button', { name: f }));
+    fireEvent.click(screen.getByRole('button', { name: 'Проверить' }));
+    fireEvent.keyDown(document.body, { code: 'KeyS', key: 's' });
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenLastCalledWith(
+      'yo tengo, tú tienes, él tiene, nosotros tenemos, vosotros tenéis, ellos tienen',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Произнести: él tiene' }));
+    expect(speak).toHaveBeenLastCalledWith('él tiene');
+  });
+
   it('is hidden where the device has no speech', () => {
     render(<Speak text="hola" />);
     expect(screen.queryByRole('button', { name: /Произнести/ })).not.toBeInTheDocument();

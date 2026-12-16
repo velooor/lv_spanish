@@ -68,10 +68,16 @@ describe('the Polish app', () => {
 
   it('checks a Polish import on the device and sends it to the server as pasted', async () => {
     const api = fakeApi();
-    const r = await checkImport(api, 'words', 1, '{"items": [{"pl": "dom", "ru": "дом"}]}', POLISH);
-    expect(api.importItems).toHaveBeenCalledWith('words', 1, [{ pl: 'dom', ru: 'дом' }], true);
-    expect(r).toMatchObject({ items: [{ pl: 'dom', ru: 'дом' }] });
-    const wrong = await checkImport(api, 'words', 1, '[{"es": "el libro", "ru": "книга"}]', POLISH);
+    const dom = { pl: 'dom', ru: 'дом', type: 'noun' };
+    const r = await checkImport(api, 1, JSON.stringify({ words: [dom] }), POLISH);
+    expect(api.importItems).toHaveBeenCalledWith(1, { words: [dom] }, true);
+    expect(r).toMatchObject({ file: { words: [dom] } });
+    const wrong = await checkImport(
+      api,
+      1,
+      '{"words": [{"es": "el libro", "ru": "книга", "type": "noun"}]}',
+      POLISH,
+    );
     expect(wrong).toHaveProperty('issues');
   });
 });
