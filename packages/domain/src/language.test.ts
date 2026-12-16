@@ -131,7 +131,7 @@ describe('Polish sessions', () => {
     const t = s.exercises[0];
     expect(t?.type === 'table' && t.tiles).toHaveLength(8);
     const decoys = t?.type === 'table' ? t.tiles.filter((x) => !t.forms.includes(x)) : [];
-    const other = t?.itemId === 1 ? past.forms : mieć.forms;
+    const other = t?.type === 'table' && t.itemId === 1 ? past.forms : mieć.forms;
     expect(decoys).toHaveLength(2);
     for (const d of decoys) expect(other).toContain(d);
   });

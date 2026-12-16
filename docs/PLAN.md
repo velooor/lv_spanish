@@ -105,7 +105,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 
 ## Phase 10 — Materials v2 (user, 2026-12-16; both apps: web, Worker, both D1s, APK offline)
 
-- [x] Verb tables: a verb with three or more persons to ask comes as its whole table (six rows from tiles, two wrong tiles), in «Глаголы» and Mixed, Spanish and Polish, online and offline in the APK [R6] — 2026-12-16; domain, web and offline tests (user's answer: verbs make sense in Polish too)
+- [x] Verb tables: a verb with three or more persons to ask comes as its whole table (six rows from tiles, two wrong tiles), in «Глаголы» and Mixed, Spanish and Polish, online and offline in the APK [R6] — 2026-12-16; domain, web and offline tests; local preview screenshots on phone and desktop (user's answer: verbs make sense in Polish too)
 - [x] Wrong options of the same word type: `words.type` (migration 0005), required from the AI, optional by hand, shown in the word list [R2, R6] — 2026-12-16; domain and API tests
 - [x] One import JSON (`words`, `grammar`, `verbs`), one prompt, one schema; the three per-kind prompts, schemas and kind tabs removed on request (migration 0005 deletes the stored ones) [R2, R3] — 2026-12-16; domain, API, web and e2e tests
 - [x] Materials: «Администраторы» right after the topics, the long word list last [R19] — 2026-12-16
