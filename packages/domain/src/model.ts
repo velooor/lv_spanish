@@ -2,12 +2,30 @@
 import type { ItemKind } from './schemas.ts';
 import type { ReviewState } from './srs.ts';
 
+/**
+ * What kind of word it is (user, 2026-12-16): wrong options in a test come from the same kind, so a
+ * verb is answered among verbs. Given by the AI on import; null for a word nobody classified yet.
+ */
+export const WORD_TYPES = [
+  'noun',
+  'verb',
+  'adjective',
+  'adverb',
+  'pronoun',
+  'number',
+  'phrase',
+  'other',
+] as const;
+export type WordType = (typeof WORD_TYPES)[number];
+
 export interface Word {
   id: number;
   es: string;
   ru: string;
   note: string | null;
   topicId: number | null;
+  /** Missing in data saved before 2026-12-16 (the Android app's copy); treated as null. */
+  type?: WordType | null;
 }
 
 export interface Grammar {

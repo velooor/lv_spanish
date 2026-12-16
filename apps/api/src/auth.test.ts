@@ -208,7 +208,7 @@ describe('accounts in the app', () => {
   });
 
   describe('admins (R19, user 2026-12-15)', () => {
-    const word = { es: 'adiós', ru: 'пока' };
+    const word = { es: 'adiós', ru: 'пока', type: 'phrase' };
 
     it('lets only the owner and listed admins change the materials', async () => {
       const owner = (await google('ana')).token;
@@ -225,9 +225,9 @@ describe('accounts in the app', () => {
         ['/words', {}],
         ['/topics', { json: { title: 'X' } }],
         ['/topics/1', { method: 'DELETE' }],
-        ['/import/words', { json: { topicId: 1, items: [word] } }],
-        ['/prompts', {}],
-        ['/schemas', {}],
+        ['/import', { json: { topicId: 1, words: [word] } }],
+        ['/prompt', {}],
+        ['/schema', {}],
         ['/admins', {}],
         ['/admins', { json: { email: 'ben@example.test' } }],
       ] as const)

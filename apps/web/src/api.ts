@@ -6,6 +6,7 @@ import type {
   Issue,
   Kind,
   Mode,
+  WordType,
   ReviewState,
   Session,
   Tally,
@@ -29,14 +30,24 @@ export interface WordRow {
   ru: string;
   note: string | null;
   topicId: number | null;
+  type?: WordType | null;
+}
+/** A word as typed by hand (R4); `type` is optional there. */
+export interface WordInput {
+  es: string;
+  ru: string;
+  note?: string;
+  type?: WordType;
+  topicId: number | null;
 }
 export interface ImportResult {
-  added: number;
+  added: Record<Kind, number>;
   items: string[];
   duplicates: string[];
 }
+/** One import file's sections, as pasted (the server checks them again). */
+export type ImportFile = Partial<Record<Kind, unknown[]>>;
 export interface Prompt {
-  kind: Kind;
   text: string;
   updatedAt: string;
 }
@@ -52,28 +63,16 @@ export interface Api {
   createTopic: (title: string) => Promise<Topic>;
   updateTopic: (id: number, patch: { title?: string; position?: number }) => Promise<Topic>;
   deleteTopic: (id: number) => Promise<void>;
-  createWord: (w: {
-    es: string;
-    ru: string;
-    note?: string;
-    topicId: number | null;
-  }) => Promise<WordRow>;
+  createWord: (w: WordInput) => Promise<WordRow>;
   /** `topic`: a topic id, or 'none' for words without a topic. */
   words: (topic: number | 'none') => Promise<WordRow[]>;
-  updateWord: (
-    id: number,
-    w: { es: string; ru: string; note?: string; topicId: number | null },
-  ) => Promise<WordRow>;
+  updateWord: (id: number, w: WordInput) => Promise<WordRow>;
   deleteWord: (id: number) => Promise<void>;
-  importItems: (
-    kind: Kind,
-    topicId: number,
-    items: unknown[],
-    dryRun: boolean,
-  ) => Promise<ImportResult>;
-  prompts: () => Promise<Prompt[]>;
-  savePrompt: (kind: Kind, text: string) => Promise<Prompt>;
-  schemas: () => Promise<{ kind: Kind; json: string }[]>;
+  /** One file with words, grammar and verbs (R2, user 2026-12-16). */
+  importItems: (topicId: number, file: ImportFile, dryRun: boolean) => Promise<ImportResult>;
+  prompt: () => Promise<Prompt>;
+  savePrompt: (text: string) => Promise<Prompt>;
+  schema: () => Promise<{ json: string }>;
   session: (topics: number[], mode: Mode, today: string) => Promise<Session>;
   /** `id` (the Android app's batch id, R20) makes a resent batch count once. */
   answer: (today: string, answers: Answer[], id?: string) => Promise<void>;
@@ -169,11 +168,10 @@ export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i), au
     deleteWord: async (id) => {
       await call('DELETE', `/words/${String(id)}`);
     },
-    importItems: (kind, topicId, items, dryRun) =>
-      call('POST', `/import/${kind}`, { topicId, items, dryRun }),
-    prompts: () => call('GET', '/prompts'),
-    savePrompt: (kind, text) => call('PUT', `/prompts/${kind}`, { text }),
-    schemas: () => call('GET', '/schemas'),
+    importItems: (topicId, file, dryRun) => call('POST', '/import', { topicId, ...file, dryRun }),
+    prompt: () => call('GET', '/prompt'),
+    savePrompt: (text) => call('PUT', '/prompt', { text }),
+    schema: () => call('GET', '/schema'),
     session: (topics, mode, today) =>
       call('GET', `/session?topics=${topics.join(',')}&mode=${mode}&today=${today}`),
     answer: async (today, answers, id) => {

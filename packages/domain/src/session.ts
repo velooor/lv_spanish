@@ -63,7 +63,26 @@ export interface VerbExercise {
   options: string[];
   answer: string;
 }
-export type Exercise = LearnExercise | ChoiceExercise | MatchExercise | GapExercise | VerbExercise;
+/**
+ * A verb's whole table in one tense (user, 2026-12-16: "fill the whole table"): the learner puts the
+ * tiles in the six persons' rows. Each row is answered as its person (`p0`…`p5`).
+ */
+export interface TableExercise {
+  type: 'table';
+  kind: 'verb';
+  itemId: number;
+  infinitive: string;
+  ru: string;
+  tense: string;
+  /** The six persons as shown, in the stored order. */
+  persons: string[];
+  /** The right form of each person, in the same order. */
+  forms: string[];
+  /** The forms and up to `TABLE_DECOYS` wrong ones, shuffled. Equal texts are separate tiles. */
+  tiles: string[];
+}
+export type Exercise =
+  LearnExercise | ChoiceExercise | MatchExercise | GapExercise | VerbExercise | TableExercise;
 
 export interface SessionInput {
   /** Words of the chosen topics. */
@@ -99,13 +118,41 @@ export const MATCH_PAIRS = 5;
 export const MATCH_EVERY = 8;
 export const NEW_PER_SESSION = 8;
 const LEARN_CHUNK = 4;
+/** A verb with at least this many persons to ask in a session is asked as one whole table. */
+export const TABLE_MIN = 3;
+/** Wrong tiles added to a table. */
+export const TABLE_DECOYS = 2;
 
 interface Unit {
   kind: ItemKind;
   id: number;
   direction: Direction;
   state: ReviewState | undefined;
+  /** A whole verb table: the persons it asks (their progress units). */
+  table?: Unit[];
 }
+
+/**
+ * A verb with `TABLE_MIN` or more persons among `units` becomes one table unit, where its first
+ * person was; its other persons leave the list (R6 Verbs, user 2026-12-16).
+ */
+const withTables = (units: Unit[]): Unit[] => {
+  const persons = groupBy(
+    units.filter((u) => u.kind === 'verb'),
+    (u) => String(u.id),
+  );
+  const done = new Set<number>();
+  const out: Unit[] = [];
+  for (const u of units) {
+    const group = u.kind === 'verb' ? (persons.get(String(u.id)) ?? []) : [];
+    if (group.length < TABLE_MIN) out.push(u);
+    else if (!done.has(u.id)) {
+      done.add(u.id);
+      out.push({ ...u, table: group });
+    }
+  }
+  return out;
+};
 
 const unitsOf = (
   input: SessionInput,
@@ -180,11 +227,21 @@ const wordChoice = (
 ): ChoiceExercise | undefined => {
   const side = (x: Word) => (direction === 'es-ru' ? x.ru : x.es);
   const answer = side(w);
-  const near = distractors(answer, input.words.map(side), OPTIONS - 1, input.rng);
-  const far = distractors(answer, input.bank.map(side), OPTIONS - 1, input.rng).filter(
-    (d) => !near.includes(d),
-  );
-  const wrong = [...near, ...far].slice(0, OPTIONS - 1);
+  // Wrong options of the same type first (user, 2026-12-16: a verb is answered among verbs), from
+  // the topic, then the bank; then any word, so there are always enough.
+  const type = w.type ?? null;
+  const sameType = (x: Word) => type !== null && x.type === type;
+  const pools =
+    type === null
+      ? [input.words, input.bank]
+      : [input.words.filter(sameType), input.bank.filter(sameType), input.words, input.bank];
+  const wrong: string[] = [];
+  for (const pool of pools) {
+    if (wrong.length >= OPTIONS - 1) break;
+    for (const d of distractors(answer, pool.map(side), OPTIONS - 1, input.rng))
+      if (wrong.length < OPTIONS - 1 && !wrong.some((x) => x.toLowerCase() === d.toLowerCase()))
+        wrong.push(d);
+  }
   if (wrong.length === 0) return undefined;
   return {
     type: 'choice',
@@ -251,6 +308,45 @@ const verbExercise = (
   };
 };
 
+/**
+ * A verb's whole table (user, 2026-12-16). Wrong tiles: the forms a learner would guess if the
+ * verb were regular, then forms of the same verb in another tense; never a text equal to a form.
+ */
+const tableExercise = (
+  v: Verb,
+  others: readonly Verb[],
+  rng: Rng,
+  lang: Language,
+): TableExercise => {
+  const taken = new Set(v.forms.map((f) => f.toLowerCase()));
+  const guesses = v.forms.flatMap((_, p) => lang.regularForm(v.infinitive, v.tense, p) ?? []);
+  const otherTenses = others
+    .filter((o) => o.id !== v.id && normText(o.infinitive) === normText(v.infinitive))
+    .flatMap((o) => o.forms);
+  const decoys: string[] = [];
+  for (const pool of [guesses, otherTenses])
+    for (const d of distractors(
+      '',
+      pool.filter((x) => !taken.has(x.toLowerCase())),
+      TABLE_DECOYS - decoys.length,
+      rng,
+    )) {
+      taken.add(d.toLowerCase());
+      decoys.push(d);
+    }
+  return {
+    type: 'table',
+    kind: 'verb',
+    itemId: v.id,
+    infinitive: v.infinitive,
+    ru: v.ru,
+    tense: lang.tenseLabels[v.tense] ?? v.tense,
+    persons: lang.persons.map((p) => lang.personLabels[p] ?? p),
+    forms: v.forms,
+    tiles: shuffle([...v.forms, ...decoys], rng),
+  };
+};
+
 const matchRound = (
   words: readonly Word[],
   direction: 'es-ru' | 'ru-es',
@@ -278,7 +374,11 @@ const exerciseFor = (u: Unit, input: SessionInput, byId: Lookup): Exercise | und
     return g && gapExercise(g, input.rng);
   }
   const v = byId.verb.get(u.id);
-  return v && verbExercise(v, u.direction, input.rng, input.language ?? SPANISH);
+  if (!v) return undefined;
+  const lang = input.language ?? SPANISH;
+  return u.table
+    ? tableExercise(v, [...byId.verb.values()], input.rng, lang)
+    : verbExercise(v, u.direction, input.rng, lang);
 };
 
 interface Lookup {
@@ -424,13 +524,22 @@ const pickRelated = (free: Unit[], input: SessionInput): Unit[] => {
  * Mixed (R6): words first among new items, each followed by its related verb and grammar tasks,
  * and room kept for grammar and verbs; learn cards and match rounds as before.
  */
+const ALL_KINDS = ['word', 'grammar', 'verb'] as const;
+
+/** The item keys (`verb:3`, `grammar:7`) of a word's related tasks. */
+const itemKeys = (rel: { verbs: readonly Verb[]; grammar: readonly Grammar[] }): string[] => [
+  ...rel.verbs.map((v) => `verb:${String(v.id)}`),
+  ...rel.grammar.map((g) => `grammar:${String(g.id)}`),
+];
+
 const mixedSession = (input: SessionInput): Session => {
   const verbs = uniqueById([...input.verbs, ...(input.related?.verbs ?? [])]);
   const grammar = uniqueById([...input.grammar, ...(input.related?.grammar ?? [])]);
   const all = { ...input, verbs, grammar };
   const byId = lookup(all);
-  const every = unitsOf(all, ['word', 'grammar', 'verb'], true);
-  const { practice, units } = pickUnits(input, unitsOf(input, ['word', 'grammar', 'verb'], true));
+  const every = unitsOf(all, ALL_KINDS, true);
+  const { practice, units: picked } = pickUnits(input, unitsOf(input, ALL_KINDS, true));
+  const units = withTables(picked);
   const related = relatedIndex(verbs, grammar, input.language);
   const unitsOfItem = groupBy(every, (u) => `${u.kind}:${String(u.id)}`);
   const used = new Set<string>();
@@ -445,7 +554,7 @@ const mixedSession = (input: SessionInput): Session => {
   let planned = 0;
   const full = () => planned >= input.size;
   const take = (u: Unit) => {
-    used.add(unitKey(u));
+    for (const k of keysOf(u)) used.add(k);
     out.push(u);
     planned++;
     if (u.kind === 'word') wordSlots += u.state === undefined ? 2 : 1;
@@ -453,12 +562,7 @@ const mixedSession = (input: SessionInput): Session => {
   const relatedOf = (u: Unit): Unit[] => {
     const w = u.direction === 'es-ru' ? byId.word.get(u.id) : undefined;
     if (!w) return [];
-    const rel = related(w);
-    const items = [
-      ...rel.verbs.map((v) => `verb:${String(v.id)}`),
-      ...rel.grammar.map((g) => `grammar:${String(g.id)}`),
-    ];
-    const free = items
+    const free = itemKeys(related(w))
       .flatMap((k) => unitsOfItem.get(k) ?? [])
       .filter((c) => !used.has(unitKey(c)));
     const chosen = pickRelated(free, input);
@@ -476,7 +580,7 @@ const mixedSession = (input: SessionInput): Session => {
   }
   for (const u of ordered) {
     if (full()) break;
-    if (u.kind !== 'word' && !used.has(unitKey(u))) take(u);
+    if (u.kind !== 'word' && !keysOf(u).some((k) => used.has(k))) take(u);
   }
   for (const u of words) {
     if (full()) break;
@@ -495,6 +599,8 @@ const groupBy = <T>(xs: readonly T[], key: (x: T) => string): Map<string, T[]> =
   return m;
 };
 const unitKey = (u: Unit) => `${u.kind}:${String(u.id)}:${u.direction}`;
+/** The progress keys a unit asks: a table asks each of its persons. */
+const keysOf = (u: Unit) => (u.table ?? [u]).map(unitKey);
 const uniqueById = <T extends { id: number }>(xs: T[]): T[] => [
   ...new Map(xs.map((x) => [x.id, x])).values(),
 ];
@@ -536,14 +642,14 @@ export const buildSession = (input: SessionInput): Session => {
     return { practice, exercises: rounds };
   }
   if (input.mode === 'mixed') return mixedSession(input);
-  const { practice, units } = pickUnits(input, unitsOf(input, KINDS_BY_MODE[input.mode], false));
+  const picked = pickUnits(input, unitsOf(input, KINDS_BY_MODE[input.mode], false));
   const exercises: Exercise[] = [];
-  for (const u of units) {
+  for (const u of input.mode === 'verbs' ? withTables(picked.units) : picked.units) {
     if (exercises.length >= input.size) break;
     const e = exerciseFor(u, input, byId);
     if (e) exercises.push(e);
   }
-  return { practice, exercises };
+  return { practice: picked.practice, exercises };
 };
 
 /** The whole material of an app: what a session is built from (the Worker and the offline app). */

@@ -1,18 +1,20 @@
 /** Topics, words, imports, prompts and schemas (R1–R4; docs/API.md). */
 import {
+  defaultPrompt,
   dupKey,
   type GrammarItem,
   importFileSchema,
+  type ImportItems,
   itemLabel,
   type Kind,
   KINDS,
-  defaultPrompts,
   jsonSchemaFor,
   type Language,
+  PREVIOUS_PROMPTS,
+  toIssues,
   type VerbItem,
   type WordItem,
-  previousPrompts,
-  toIssues,
+  type WordType,
 } from '@lvs/domain';
 import { HttpError } from './errors.ts';
 import type { D1Statement, Q } from './db.ts';
@@ -82,8 +84,10 @@ export interface WordRow {
   ru: string;
   note: string | null;
   topicId: number | null;
+  type: WordType | null;
 }
-const WORD_COLS = 'id, es, ru, note, topic_id AS topicId';
+/** A word's columns as the API and the domain name them. */
+export const WORD_COLS = 'id, es, ru, note, topic_id AS topicId, type';
 
 export const listWords = (db: Q, topic?: string) => {
   if (topic === undefined) return db.all<WordRow>(`SELECT ${WORD_COLS} FROM words ORDER BY es`);
@@ -102,19 +106,27 @@ const wordExists = async (db: Q, es: string, ru: string, except?: number): Promi
   return rows.some((r) => r.id !== except && dupKey(r.es, r.ru) === key);
 };
 
+interface WordInput {
+  es: string;
+  ru: string;
+  note?: string | undefined;
+  type?: WordType | undefined;
+}
+
 export const createWord = async (
   db: Q,
-  w: { es: string; ru: string; note?: string | undefined; topicId?: number | null | undefined },
+  w: WordInput & { topicId?: number | null | undefined },
 ): Promise<WordRow> => {
   if (w.topicId != null) await getTopic(db, w.topicId);
   if (await wordExists(db, w.es, w.ru))
     throw new HttpError(409, `"${w.es} — ${w.ru}" is already in the bank`);
   const { last_row_id } = await db.run(
-    'INSERT INTO words (es, ru, note, topic_id) VALUES (?, ?, ?, ?)',
+    'INSERT INTO words (es, ru, note, topic_id, type) VALUES (?, ?, ?, ?, ?)',
     w.es,
     w.ru,
     w.note ?? null,
     w.topicId ?? null,
+    w.type ?? null,
   );
   const row = await db.first<WordRow>(`SELECT ${WORD_COLS} FROM words WHERE id = ?`, last_row_id);
   if (!row) throw new HttpError(500, 'Word not saved');
@@ -124,7 +136,7 @@ export const createWord = async (
 export const updateWord = async (
   db: Q,
   id: number,
-  w: { es: string; ru: string; note?: string | undefined; topicId: number | null },
+  w: WordInput & { topicId: number | null },
 ): Promise<WordRow> => {
   if (!(await db.first('SELECT id FROM words WHERE id = ?', id)))
     throw new HttpError(404, `Word ${String(id)} not found`);
@@ -132,11 +144,12 @@ export const updateWord = async (
   if (await wordExists(db, w.es, w.ru, id))
     throw new HttpError(409, `"${w.es} — ${w.ru}" is already in the bank`);
   await db.run(
-    'UPDATE words SET es = ?, ru = ?, note = ?, topic_id = ? WHERE id = ?',
+    'UPDATE words SET es = ?, ru = ?, note = ?, topic_id = ?, type = ? WHERE id = ?',
     w.es,
     w.ru,
     w.note ?? null,
     w.topicId,
+    w.type ?? null,
     id,
   );
   const row = await db.first<WordRow>(`SELECT ${WORD_COLS} FROM words WHERE id = ?`, id);
@@ -168,11 +181,12 @@ const IMPORTS: Record<
     insert: (db, i, t) => {
       const w = i as WordItem;
       return db.stmt(
-        'INSERT INTO words (es, ru, note, topic_id) VALUES (?, ?, ?, ?)',
+        'INSERT INTO words (es, ru, note, topic_id, type) VALUES (?, ?, ?, ?, ?)',
         w.es,
         w.ru,
         w.note ?? null,
         t,
+        w.type ?? null,
       );
     },
   },
@@ -210,93 +224,116 @@ const IMPORTS: Record<
 };
 
 export interface ImportResult {
-  added: number;
+  /** How many new items each section adds. */
+  added: Record<Kind, number>;
+  /** Labels of the new items, words first, then grammar, then verbs. */
   items: string[];
+  /** Labels of the items skipped as already in the bank (or repeated in the paste). */
   duplicates: string[];
 }
 
-/** Validate, skip duplicates (in the bank or repeated in the paste), then save unless dryRun. */
+/**
+ * One file with words, grammar and verbs (R2, user 2026-12-16): validate it, skip duplicates (in
+ * the bank or repeated in the paste), then save everything in one batch unless dryRun.
+ */
 export const importItems = async (
   db: Q,
-  kind: Kind,
-  body: { topicId: number; items: unknown[]; dryRun?: boolean | undefined },
+  body: {
+    topicId: number;
+    words?: unknown[] | undefined;
+    grammar?: unknown[] | undefined;
+    verbs?: unknown[] | undefined;
+    dryRun?: boolean | undefined;
+  },
   lang: Language,
 ): Promise<ImportResult> => {
   await getTopic(db, body.topicId);
-  const parsed = importFileSchema(kind, lang).safeParse({ items: body.items });
+  const { topicId, dryRun, ...file } = body;
+  const parsed = importFileSchema(lang).safeParse(file);
   if (!parsed.success)
     throw new HttpError(400, 'The JSON does not match the schema', toIssues(parsed.error));
-  const spec = IMPORTS[kind];
-  // Already in the bank or repeated in the paste, ignoring case and extra spaces (domain dupKey).
-  const seen = new Set(
-    (await db.all<{ a: string; b: string }>(spec.stored)).map((r) => dupKey(r.a, r.b)),
-  );
-  const fresh: AnyItem[] = [];
-  const duplicates: string[] = [];
-  for (const item of parsed.data.items as AnyItem[]) {
-    const k = dupKey(...spec.key(item));
-    if (seen.has(k)) duplicates.push(itemLabel(kind, item));
-    else fresh.push(item);
-    seen.add(k);
+  const sections: ImportItems = {
+    words: parsed.data.words ?? [],
+    grammar: parsed.data.grammar ?? [],
+    verbs: parsed.data.verbs ?? [],
+  };
+  const result: ImportResult = {
+    added: { words: 0, grammar: 0, verbs: 0 },
+    items: [],
+    duplicates: [],
+  };
+  const inserts: D1Statement[] = [];
+  for (const kind of KINDS) {
+    const items: AnyItem[] = sections[kind];
+    if (items.length === 0) continue;
+    const spec = IMPORTS[kind];
+    // Already in the bank or repeated in the paste, ignoring case and extra spaces (domain dupKey).
+    const seen = new Set(
+      (await db.all<{ a: string; b: string }>(spec.stored)).map((r) => dupKey(r.a, r.b)),
+    );
+    for (const item of items) {
+      const k = dupKey(...spec.key(item));
+      if (seen.has(k)) result.duplicates.push(itemLabel(kind, item));
+      else {
+        result.added[kind]++;
+        result.items.push(itemLabel(kind, item));
+        inserts.push(spec.insert(db, item, topicId, lang));
+      }
+      seen.add(k);
+    }
   }
-  if (body.dryRun !== true)
-    await db.batch(fresh.map((i) => spec.insert(db, i, body.topicId, lang)));
-  return { added: fresh.length, items: fresh.map((i) => itemLabel(kind, i)), duplicates };
+  if (dryRun !== true) await db.batch(inserts);
+  return result;
 };
 
-export const isKind = (s: string): s is Kind => (KINDS as readonly string[]).includes(s);
+/** The one prompt and schema are stored under this kind (migration 0005). */
+const ALL = 'all';
+
+export interface PromptRow {
+  text: string;
+  updatedAt: string;
+}
 
 /**
- * Missing prompts are seeded from the domain defaults, and an untouched earlier default is upgraded
- * to the current one; learner edits are kept.
+ * The prompt (R3), seeded from the domain default when missing; an untouched earlier default is
+ * upgraded to the current one, an edited prompt is kept.
  */
-export const listPrompts = async (db: Q, lang: Language) => {
-  const defaults = defaultPrompts(lang);
-  await db.batch(
-    KINDS.flatMap((k) => [
-      db.stmt('INSERT OR IGNORE INTO prompts (kind, text) VALUES (?, ?)', k, defaults[k]),
-      ...previousPrompts(lang)[k].map((old) =>
-        db.stmt(
-          "UPDATE prompts SET text = ?, updated_at = datetime('now') WHERE kind = ? AND text = ?",
-          defaults[k],
-          k,
-          old,
-        ),
+export const getPrompt = async (db: Q, lang: Language): Promise<PromptRow> => {
+  const fresh = defaultPrompt(lang);
+  await db.batch([
+    db.stmt('INSERT OR IGNORE INTO prompts (kind, text) VALUES (?, ?)', ALL, fresh),
+    ...PREVIOUS_PROMPTS[lang.code].map((old) =>
+      db.stmt(
+        "UPDATE prompts SET text = ?, updated_at = datetime('now') WHERE kind = ? AND text = ?",
+        fresh,
+        ALL,
+        old,
       ),
-    ]),
+    ),
+  ]);
+  const row = await db.first<PromptRow>(
+    'SELECT text, updated_at AS updatedAt FROM prompts WHERE kind = ?',
+    ALL,
   );
-  return db.all<{ kind: Kind; text: string; updatedAt: string }>(
-    'SELECT kind, text, updated_at AS updatedAt FROM prompts ORDER BY kind',
-  );
+  if (!row) throw new HttpError(500, 'Prompt not saved');
+  return row;
 };
 
-export const savePrompt = async (db: Q, kind: Kind, text: string, lang: Language) => {
+export const savePrompt = async (db: Q, text: string, lang: Language): Promise<PromptRow> => {
   await db.run(
     `INSERT INTO prompts (kind, text, updated_at) VALUES (?, ?, datetime('now'))
      ON CONFLICT(kind) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`,
-    kind,
+    ALL,
     text,
   );
-  return (await listPrompts(db, lang)).find((p) => p.kind === kind);
+  return getPrompt(db, lang);
 };
 
-/** The stored copy is rewritten whenever the code's schema differs (R3). */
-export const listSchemas = async (db: Q, lang: Language) => {
-  const stored = new Map(
-    (await db.all<{ kind: Kind; json: string }>('SELECT kind, json FROM schemas')).map((r) => [
-      r.kind,
-      r.json,
-    ]),
-  );
-  const stale = KINDS.filter((k) => stored.get(k) !== jsonSchemaFor(k, lang));
-  await db.batch(
-    stale.map((k) =>
-      db.stmt(
-        'INSERT OR REPLACE INTO schemas (kind, json) VALUES (?, ?)',
-        k,
-        jsonSchemaFor(k, lang),
-      ),
-    ),
-  );
-  return db.all<{ kind: Kind; json: string }>('SELECT kind, json FROM schemas ORDER BY kind');
+/** The stored schema is rewritten whenever the code's schema differs (R3). */
+export const getSchema = async (db: Q, lang: Language): Promise<{ json: string }> => {
+  const json = jsonSchemaFor(lang);
+  const stored = await db.first<{ json: string }>('SELECT json FROM schemas WHERE kind = ?', ALL);
+  if (stored?.json !== json)
+    await db.run('INSERT OR REPLACE INTO schemas (kind, json) VALUES (?, ?)', ALL, json);
+  return { json };
 };

@@ -1,209 +1,177 @@
-/** Default AI prompts per kind (R3). Seeded into D1 once; the learner edits them on the admin page. */
+/**
+ * The default AI prompt (R3): one per language, for one JSON with words, grammar and verbs together
+ * (user, 2026-12-16: "one prompt, one schema"). Seeded into D1 once; admins edit it on the admin page.
+ */
 import { type Language, type LanguageCode, SPANISH } from './language.ts';
-import type { ImportItems, Kind } from './schemas.ts';
 import { jsonSchemaFor } from './schemas.ts';
+import { WORD_TYPES } from './model.ts';
 
-const COMMON = `I am learning Spanish (level A1) from a student's book; my native language is Russian.
+const TYPES = WORD_TYPES.map((t) => `"${t}"`).join(', ');
+
+const SPANISH_TASK = `I am learning Spanish (level A1) from a student's book; my native language is Russian.
 Topic: <TOPIC NAME>
 Material (a page of the book, my homework, or a word list):
 <PASTE HERE>
 
 Return ONLY valid JSON, no comments and no markdown fences, exactly matching the JSON Schema below:
-an object with one key "items".`;
+one object with up to three keys, "words", "grammar" and "verbs". Fill every section the material
+gives something for; leave out a section only when there is really nothing for it.
 
-/** The task of each prompt; the defaults add examples (below). */
-const TASKS: Record<Kind, string> = {
-  words: `${COMMON}
-
-Task: extract the vocabulary of this topic that an A1 learner needs.
+"words": the vocabulary of this topic that an A1 learner needs.
 - One item per word or fixed phrase.
 - EVERY noun MUST start with its definite article: "el libro", "la mesa", "los padres", "las gafas".
   Never a bare noun ("libro" is wrong). A noun for both genders gets both: "el/la estudiante".
   Watch the exceptions: "el agua", "el día", "la mano", "el problema".
   Verbs, adjectives, adverbs and phrases have no article.
+- "type": one of ${TYPES}. A fixed expression of several words ("¿Qué tal?", "por favor") is "phrase".
 - "ru": the most common Russian translation; several meanings separated by ", ".
 - "note" only when useful: irregular plural, gender trap, a very short example.
-- No duplicates: each Spanish word appears once (put several meanings in one "ru"). 15–40 items.`,
-  grammar: `${COMMON}
+- No duplicates: each Spanish word appears once (put several meanings in one "ru"). 15–40 items.
 
-Task: write fill-the-gap exercises for the grammar of this topic.
+"grammar": fill-the-gap exercises for the grammar of this topic.
 - Each "sentence" is a natural A1 Spanish sentence with exactly one gap "___".
 - "answer" is the only correct insertion; "wrong" holds 2–4 plausible mistakes a learner makes
-  (wrong person, wrong ser/estar, wrong article, …), all different from the answer.
+  (wrong person, wrong ser/estar, wrong article, …), all different from the answer and of the same
+  kind as the answer (a verb form for a verb form, an article for an article).
 - "hint": the Russian translation of the full sentence. "explanation": the rule in one short Russian sentence.
-- 15–30 items, varied, using the topic's vocabulary.`,
-  verbs: `${COMMON}
+- 15–30 items, varied, using the topic's vocabulary.
 
-Task: list the irregular verbs of this topic with their full conjugation.
+"verbs": the irregular verbs of this topic with their full conjugation.
 - One item per verb and tense ("presente", "indefinido", "imperfecto", "perfecto", "futuro", "condicional").
 - "forms" holds all six persons: yo, tu (tú), el (él/ella/usted), nosotros, vosotros, ellos (ellos/ellas/ustedes).
 - For "perfecto" write the full form ("he tenido").
-- "ru": the Russian infinitive.`,
-};
+- "ru": the Russian infinitive.`;
 
-/**
- * Example items per kind (user, 2026-12-14: "prompts should also have some examples"). They show the
- * exact shape the schema wants; a test checks that each one passes the import schema.
- */
-export const PROMPT_EXAMPLES: ImportItems = {
-  words: [
-    { es: 'el libro', ru: 'книга' },
-    { es: 'la mano', ru: 'рука (кисть)', note: 'f., несмотря на -o' },
-    { es: 'el/la estudiante', ru: 'студент, студентка' },
-    { es: 'las gafas', ru: 'очки', note: 'только мн. ч.' },
-    { es: 'hablar', ru: 'говорить' },
-    { es: '¿Qué tal?', ru: 'Как дела?' },
-  ],
-  grammar: [
-    {
-      sentence: 'Yo ___ de Rusia.',
-      answer: 'soy',
-      wrong: ['estoy', 'es', 'eres'],
-      hint: 'Я из России.',
-      explanation: 'Происхождение — глагол ser: yo soy.',
-    },
-    {
-      sentence: 'Madrid ___ en el centro de España.',
-      answer: 'está',
-      wrong: ['es', 'hay', 'están'],
-      hint: 'Мадрид находится в центре Испании.',
-      explanation: 'Местоположение — глагол estar.',
-    },
-  ],
-  verbs: [
-    {
-      infinitive: 'tener',
-      ru: 'иметь',
-      tense: 'presente',
-      forms: {
-        yo: 'tengo',
-        tu: 'tienes',
-        el: 'tiene',
-        nosotros: 'tenemos',
-        vosotros: 'tenéis',
-        ellos: 'tienen',
-      },
-    },
-  ],
-};
-
-const PL_COMMON = `I am learning Polish (level A1) from a student's book; my native language is Russian.
+const POLISH_TASK = `I am learning Polish (level A1) from a student's book; my native language is Russian.
 Topic: <TOPIC NAME>
 Material (a page of the book, my homework, or a word list):
 <PASTE HERE>
 
 Return ONLY valid JSON, no comments and no markdown fences, exactly matching the JSON Schema below:
-an object with one key "items".`;
+one object with up to three keys, "words", "grammar" and "verbs". Fill every section the material
+gives something for; leave out a section only when there is really nothing for it.
 
-/** The Polish prompts (user, 2026-12-15: a Polish instance, ADR 0003). */
-const PL_TASKS: Record<Kind, string> = {
-  words: `${PL_COMMON}
-
-Task: extract the vocabulary of this topic that an A1 learner needs.
+"words": the vocabulary of this topic that an A1 learner needs.
 - One item per word or fixed phrase, in its dictionary form: nouns in the nominative singular
   ("książka"; plural only for plural-only nouns: "drzwi", "okulary"), verbs in the infinitive.
+- "type": one of ${TYPES}. A fixed expression of several words ("Jak się masz?", "proszę bardzo") is "phrase".
 - "ru": the most common Russian translation; several meanings separated by ", ".
 - "note" when useful: the gender of a noun whose gender differs from Russian or is not obvious
   ("м. р.", "ж. р.", "ср. р."), an irregular form, a very short example.
-- No duplicates: each Polish word appears once (put several meanings in one "ru"). 15–40 items.`,
-  grammar: `${PL_COMMON}
+- No duplicates: each Polish word appears once (put several meanings in one "ru"). 15–40 items.
 
-Task: write fill-the-gap exercises for the grammar of this topic.
+"grammar": fill-the-gap exercises for the grammar of this topic.
 - Each "sentence" is a natural A1 Polish sentence with exactly one gap "___".
 - "answer" is the only correct insertion; "wrong" holds 2–4 plausible mistakes a learner makes
-  (wrong case, wrong person, wrong gender ending, wrong aspect, …), all different from the answer.
+  (wrong case, wrong person, wrong gender ending, wrong aspect, …), all different from the answer
+  and of the same kind as the answer (a form of the same word, a verb form for a verb form).
 - "hint": the Russian translation of the full sentence. "explanation": the rule in one short Russian sentence.
-- 15–30 items, varied, using the topic's vocabulary.`,
-  verbs: `${PL_COMMON}
+- 15–30 items, varied, using the topic's vocabulary.
 
-Task: list the verbs of this topic with their full conjugation (irregular and the most useful ones).
+"verbs": the verbs of this topic with their full conjugation (irregular and the most useful ones).
 - One item per verb and tense ("terazniejszy", "przeszly", "przyszly").
 - "forms" holds all six persons: ja, ty, on (on/ona/ono), my, wy, oni (oni/one).
 - "przeszly": the masculine forms ("byłem", "byłeś", "był", "byliśmy", "byliście", "byli").
 - "przyszly": the full form ("będę robić"; for a perfective verb its simple future: "zrobię").
-- "ru": the Russian infinitive.`,
-};
-
-/** Polish example items (the AI's shape: words come as "pl"); a test parses each one. */
-export const PL_PROMPT_EXAMPLES: Record<Kind, readonly object[]> = {
-  words: [
-    { pl: 'książka', ru: 'книга' },
-    { pl: 'dom', ru: 'дом' },
-    { pl: 'ulica', ru: 'улица', note: 'ж. р.' },
-    { pl: 'okulary', ru: 'очки', note: 'только мн. ч.' },
-    { pl: 'mówić', ru: 'говорить' },
-    { pl: 'Jak się masz?', ru: 'Как дела?' },
-  ],
-  grammar: [
-    {
-      sentence: 'Ja ___ z Rosji.',
-      answer: 'jestem',
-      wrong: ['jest', 'jesteś', 'są'],
-      hint: 'Я из России.',
-      explanation: 'Глагол być: ja jestem.',
-    },
-    {
-      sentence: 'Nie mam ___.',
-      answer: 'samochodu',
-      wrong: ['samochód', 'samochodem', 'samochodzie'],
-      hint: 'У меня нет машины.',
-      explanation: 'После отрицания nie mam — родительный падеж (dopełniacz).',
-    },
-  ],
-  verbs: [
-    {
-      infinitive: 'być',
-      ru: 'быть',
-      tense: 'terazniejszy',
-      forms: { ja: 'jestem', ty: 'jesteś', on: 'jest', my: 'jesteśmy', wy: 'jesteście', oni: 'są' },
-    },
-  ],
-};
-
-const EXAMPLES: Record<LanguageCode, Record<Kind, readonly object[]>> = {
-  es: PROMPT_EXAMPLES,
-  pl: PL_PROMPT_EXAMPLES,
-};
-const LANG_TASKS: Record<LanguageCode, Record<Kind, string>> = { es: TASKS, pl: PL_TASKS };
-
-const example = (kind: Kind, lang: Language): string =>
-  `Example of the expected output (the shape only; use the material above, not these words):
-{"items": [
-${EXAMPLES[lang.code][kind].map((i) => `  ${JSON.stringify(i)}`).join(',\n')}
-]}`;
-
-/** The default prompts of a language: its task, then examples. */
-export const defaultPrompts = (lang: Language): Record<Kind, string> => ({
-  words: `${LANG_TASKS[lang.code].words}\n\n${example('words', lang)}`,
-  grammar: `${LANG_TASKS[lang.code].grammar}\n\n${example('grammar', lang)}`,
-  verbs: `${LANG_TASKS[lang.code].verbs}\n\n${example('verbs', lang)}`,
-});
-
-export const DEFAULT_PROMPTS: Record<Kind, string> = defaultPrompts(SPANISH);
+- "ru": the Russian infinitive.`;
 
 /**
- * Earlier defaults, by kind. A stored prompt still equal to one of them was never edited by the
- * learner, so it is upgraded to the current default (an edited prompt is kept).
+ * The example at the end of each prompt (user, 2026-12-14: "prompts should also have some
+ * examples"): the exact shape the schema wants, in the AI's form (Polish words come as "pl"). A test
+ * checks that each one passes the import schema.
  */
-export const PREVIOUS_PROMPTS: Record<Kind, readonly string[]> = {
-  // Before 2026-12-14: nouns' articles and duplicates were only asked for in passing.
-  words: [
-    `${COMMON}
-
-Task: extract the vocabulary of this topic that an A1 learner needs.
-- One item per word or fixed phrase; nouns with their article ("el libro", "la mesa").
-- "ru": the most common Russian translation; several meanings separated by ", ".
-- "note" only when useful: irregular plural, gender trap, a very short example.
-- No duplicates. 15–40 items.`,
-  ],
-  grammar: [TASKS.grammar],
-  verbs: [TASKS.verbs],
+export const PROMPT_EXAMPLES: Readonly<Record<LanguageCode, object>> = {
+  es: {
+    words: [
+      { es: 'el libro', ru: 'книга', type: 'noun' },
+      { es: 'la mano', ru: 'рука (кисть)', type: 'noun', note: 'f., несмотря на -o' },
+      { es: 'el/la estudiante', ru: 'студент, студентка', type: 'noun' },
+      { es: 'hablar', ru: 'говорить', type: 'verb' },
+      { es: 'grande', ru: 'большой', type: 'adjective' },
+      { es: '¿Qué tal?', ru: 'Как дела?', type: 'phrase' },
+    ],
+    grammar: [
+      {
+        sentence: 'Yo ___ de Rusia.',
+        answer: 'soy',
+        wrong: ['estoy', 'es', 'eres'],
+        hint: 'Я из России.',
+        explanation: 'Происхождение — глагол ser: yo soy.',
+      },
+    ],
+    verbs: [
+      {
+        infinitive: 'tener',
+        ru: 'иметь',
+        tense: 'presente',
+        forms: {
+          yo: 'tengo',
+          tu: 'tienes',
+          el: 'tiene',
+          nosotros: 'tenemos',
+          vosotros: 'tenéis',
+          ellos: 'tienen',
+        },
+      },
+    ],
+  },
+  pl: {
+    words: [
+      { pl: 'książka', ru: 'книга', type: 'noun' },
+      { pl: 'ulica', ru: 'улица', type: 'noun', note: 'ж. р.' },
+      { pl: 'okulary', ru: 'очки', type: 'noun', note: 'только мн. ч.' },
+      { pl: 'mówić', ru: 'говорить', type: 'verb' },
+      { pl: 'duży', ru: 'большой', type: 'adjective' },
+      { pl: 'Jak się masz?', ru: 'Как дела?', type: 'phrase' },
+    ],
+    grammar: [
+      {
+        sentence: 'Nie mam ___.',
+        answer: 'samochodu',
+        wrong: ['samochód', 'samochodem', 'samochodzie'],
+        hint: 'У меня нет машины.',
+        explanation: 'После отрицания nie mam — родительный падеж (dopełniacz).',
+      },
+    ],
+    verbs: [
+      {
+        infinitive: 'być',
+        ru: 'быть',
+        tense: 'terazniejszy',
+        forms: {
+          ja: 'jestem',
+          ty: 'jesteś',
+          on: 'jest',
+          my: 'jesteśmy',
+          wy: 'jesteście',
+          oni: 'są',
+        },
+      },
+    ],
+  },
 };
 
-/** Earlier defaults of a language (Polish has none yet). */
-export const previousPrompts = (lang: Language): Record<Kind, readonly string[]> =>
-  lang.code === 'es' ? PREVIOUS_PROMPTS : { words: [], grammar: [], verbs: [] };
+const TASKS: Readonly<Record<LanguageCode, string>> = { es: SPANISH_TASK, pl: POLISH_TASK };
+
+/** The default prompt of a language: its task, then the example. */
+export const defaultPrompt = (lang: Language): string =>
+  `${TASKS[lang.code]}
+
+Example of the expected output (the shape only; use the material above, not these words):
+${JSON.stringify(PROMPT_EXAMPLES[lang.code], null, 1)}`;
+
+export const DEFAULT_PROMPT: string = defaultPrompt(SPANISH);
+
+/**
+ * Earlier defaults per language. A stored prompt still equal to one of them was never edited, so it
+ * is upgraded to the current default (an edited prompt is kept). Empty since the one combined prompt
+ * replaced the three per-kind ones (2026-12-16; migration 0005 dropped those).
+ */
+export const PREVIOUS_PROMPTS: Readonly<Record<LanguageCode, readonly string[]>> = {
+  es: [],
+  pl: [],
+};
 
 /** What the "copy prompt + schema" button copies. */
-export const promptWithSchema = (prompt: string, kind: Kind, lang: Language = SPANISH): string =>
-  `${prompt}\n\nJSON Schema:\n${jsonSchemaFor(kind, lang)}\n`;
+export const promptWithSchema = (prompt: string, lang: Language = SPANISH): string =>
+  `${prompt}\n\nJSON Schema:\n${jsonSchemaFor(lang)}\n`;

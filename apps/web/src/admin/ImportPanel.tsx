@@ -1,29 +1,42 @@
-/** Paste AI JSON → check → preview (duplicates skipped) → save (R2). */
-import { type Issue, type Kind, type Language, parseImport, SPANISH } from '@lvs/domain';
+/** Paste the AI's one JSON (words, grammar, verbs) → check → preview (duplicates skipped) → save (R2). */
+import { type Issue, type Kind, KINDS, type Language, parseImport, SPANISH } from '@lvs/domain';
 import { useState } from 'react';
-import { type Api, ApiError, type ImportResult, type Topic, useApi } from '../api.ts';
-import { KIND_LABELS, KindPills } from './KindPills.tsx';
+import {
+  type Api,
+  ApiError,
+  type ImportFile,
+  type ImportResult,
+  type Topic,
+  useApi,
+} from '../api.ts';
 import { useLanguage } from '../instance.ts';
 import { useAction } from './useAction.ts';
 
-type Checked = { issues: Issue[] } | { items: unknown[]; result: ImportResult };
+export const KIND_LABELS: Record<Kind, string> = {
+  words: 'Слова',
+  grammar: 'Грамматика',
+  verbs: 'Глаголы',
+};
+
+type Checked = { issues: Issue[] } | { file: ImportFile; result: ImportResult };
 
 /** Schema check on the device first (instant, field-level), then a dry run for duplicates. */
 export const checkImport = async (
   api: Api,
-  kind: Kind,
   topic: number,
   text: string,
   lang: Language = SPANISH,
 ): Promise<Checked> => {
-  const parsed = parseImport(kind, text, lang);
+  const parsed = parseImport(text, lang);
   if (!parsed.ok) return { issues: parsed.issues };
-  // The server checks the items again against the same schema, so it gets them as pasted (a
+  // The server checks the sections again against the same schema, so it gets them as pasted (a
   // Polish word is "pl" there; parsing renames it).
-  const data: unknown = JSON.parse(text);
-  const items = (Array.isArray(data) ? data : (data as { items: unknown[] }).items) as unknown[];
+  const data = JSON.parse(text) as ImportFile;
+  const file: ImportFile = Object.fromEntries(
+    KINDS.flatMap((k) => (data[k] === undefined ? [] : [[k, data[k]]])),
+  );
   try {
-    return { items, result: await api.importItems(kind, topic, items, true) };
+    return { file, result: await api.importItems(topic, file, true) };
   } catch (e) {
     return {
       issues:
@@ -34,15 +47,16 @@ export const checkImport = async (
   }
 };
 
+const total = (r: ImportResult) => KINDS.reduce((n, k) => n + r.added[k], 0);
+
 export const ImportPanel = ({ topics, onSaved }: { topics: Topic[]; onSaved: () => void }) => {
   const api = useApi();
   const language = useLanguage();
   const { busy, run } = useAction();
   const [topicId, setTopicId] = useState<number | null>(null);
-  const [kind, setKind] = useState<Kind>('words');
   const [text, setText] = useState('');
   const [issues, setIssues] = useState<Issue[]>([]);
-  const [preview, setPreview] = useState<{ items: unknown[]; result: ImportResult } | null>(null);
+  const [preview, setPreview] = useState<{ file: ImportFile; result: ImportResult } | null>(null);
   const topic = topicId ?? topics[0]?.id;
   const reset = () => {
     setIssues([]);
@@ -52,15 +66,15 @@ export const ImportPanel = ({ topics, onSaved }: { topics: Topic[]; onSaved: () 
   const check = async () => {
     reset();
     if (topic === undefined) return;
-    const r = await checkImport(api, kind, topic, text, language);
+    const r = await checkImport(api, topic, text, language);
     if ('issues' in r) setIssues(r.issues);
     else setPreview(r);
   };
   const save = async () => {
     if (!preview || topic === undefined) return;
     const ok = await run(
-      () => api.importItems(kind, topic, preview.items, false),
-      `Добавлено: ${String(preview.result.added)}`,
+      () => api.importItems(topic, preview.file, false),
+      `Добавлено: ${String(total(preview.result))}`,
     );
     if (ok) {
       setText('');
@@ -89,20 +103,12 @@ export const ImportPanel = ({ topics, onSaved }: { topics: Topic[]; onSaved: () 
           ))}
         </select>
       </label>
-      <KindPills
-        kind={kind}
-        onChange={(k) => {
-          setKind(k);
-          reset();
-        }}
-        label="Что импортируем"
-      />
       <label className="field">
-        JSON от ИИ ({KIND_LABELS[kind].toLowerCase()})
+        JSON от ИИ (слова, грамматика и глаголы)
         <textarea
           value={text}
           spellCheck={false}
-          placeholder='{ "items": [ … ] }'
+          placeholder='{ "words": [ … ], "grammar": [ … ], "verbs": [ … ] }'
           onChange={(e) => {
             setText(e.target.value);
             reset();
@@ -123,10 +129,10 @@ export const ImportPanel = ({ topics, onSaved }: { topics: Topic[]; onSaved: () 
         <button
           type="button"
           className="btn"
-          disabled={busy || !preview || preview.result.added === 0}
+          disabled={busy || !preview || total(preview.result) === 0}
           onClick={() => void save()}
         >
-          Сохранить {preview ? preview.result.added : ''}
+          Сохранить {preview ? total(preview.result) : ''}
         </button>
       </div>
     </section>
@@ -138,7 +144,10 @@ const Preview = ({ result }: { result: ImportResult }) => {
   return (
     <div aria-label="Предпросмотр">
       <p>
-        Будет добавлено: <b>{result.added}</b>
+        Будет добавлено: <b>{total(result)}</b>
+        {' ('}
+        {KINDS.map((k) => `${KIND_LABELS[k].toLowerCase()}: ${String(result.added[k])}`).join(', ')}
+        {')'}
         {result.duplicates.length > 0 && (
           <span className="muted"> · уже есть, пропущу: {result.duplicates.length}</span>
         )}

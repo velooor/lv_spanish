@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PROMPTS, PREVIOUS_PROMPTS, PROMPT_EXAMPLES, promptWithSchema } from './prompts.ts';
+import { POLISH, SPANISH } from './language.ts';
+import { DEFAULT_PROMPT, PREVIOUS_PROMPTS, PROMPT_EXAMPLES, promptWithSchema } from './prompts.ts';
 import {
   answersBodySchema,
+  importBodySchema,
   importFileSchema,
   itemLabel,
   jsonSchemaFor,
-  KINDS,
   parseImport,
   sessionQuerySchema,
   wordCreateSchema,
@@ -19,80 +20,101 @@ const forms = {
   vosotros: 'tenéis',
   ellos: 'tienen',
 };
+const libro = { es: 'el libro', ru: 'книга', type: 'noun' };
 
-describe('parseImport', () => {
-  it('accepts an items object or a bare array, and trims text', () => {
-    const r = parseImport('words', '{"items":[{"es":" el libro ","ru":"книга"}]}');
-    expect(r).toEqual({ ok: true, value: [{ es: 'el libro', ru: 'книга' }] });
-    expect(parseImport('words', '[{"es":"la mesa","ru":"стол","note":"f"}]').ok).toBe(true);
+describe('parseImport (one file: words, grammar, verbs; user 2026-12-16)', () => {
+  it('takes any of the three sections, trims text, and fills the missing ones as empty', () => {
+    const r = parseImport('{"words":[{"es":" el libro ","ru":"книга","type":"noun"}]}');
+    expect(r).toEqual({
+      ok: true,
+      value: { words: [{ es: 'el libro', ru: 'книга', type: 'noun' }], grammar: [], verbs: [] },
+    });
+    const v = { infinitive: 'tener', ru: 'иметь', tense: 'presente', forms };
+    const all = parseImport(JSON.stringify({ words: [libro], verbs: [v], grammar: [] }));
+    expect(all.ok && all.value.verbs).toEqual([v]);
   });
 
-  it('names the item and field of each error', () => {
-    const r = parseImport('words', '{"items":[{"es":"x"}, {"es":"y","ru":"z","extra":1}]}');
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.issues.map((i) => i.path)).toEqual(['items.0.ru', 'items.1']);
+  it('refuses a file with nothing to import, an unknown section or a bare array', () => {
+    for (const raw of ['{}', '{"words":[],"verbs":[]}', '{"songs":[1]}', '[]']) {
+      const r = parseImport(raw);
+      expect(r.ok).toBe(false);
     }
   });
 
+  it('names the section, item and field of each error', () => {
+    const r = parseImport(
+      JSON.stringify({
+        words: [
+          { es: 'x', type: 'noun' },
+          { ...libro, extra: 1 },
+        ],
+      }),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.issues.map((i) => i.path)).toEqual(['words.0.ru', 'words.1']);
+  });
+
+  it('requires a known word type from the AI', () => {
+    expect(parseImport(JSON.stringify({ words: [{ es: 'hola', ru: 'привет' }] })).ok).toBe(false);
+    expect(parseImport(JSON.stringify({ words: [{ ...libro, type: 'thing' }] })).ok).toBe(false);
+  });
+
   it('reports broken JSON', () => {
-    const r = parseImport('words', '{nope');
+    const r = parseImport('{nope');
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.issues[0]?.path).toBe('(json)');
   });
 
   it('checks the grammar gap and wrong options', () => {
     const ok = { sentence: 'Yo ___ estudiante.', answer: 'soy', wrong: ['estoy', 'es'] };
-    expect(parseImport('grammar', JSON.stringify([ok])).ok).toBe(true);
-    const noGap = parseImport('grammar', JSON.stringify([{ ...ok, sentence: 'Yo soy.' }]));
-    const twoGaps = parseImport('grammar', JSON.stringify([{ ...ok, sentence: '___ y ___' }]));
-    const same = parseImport('grammar', JSON.stringify([{ ...ok, wrong: ['soy', 'es'] }]));
-    for (const r of [noGap, twoGaps, same]) expect(r.ok).toBe(false);
+    const g = (x: object) => parseImport(JSON.stringify({ grammar: [x] }));
+    expect(g(ok).ok).toBe(true);
+    for (const bad of [
+      { ...ok, sentence: 'Yo soy.' },
+      { ...ok, sentence: '___ y ___' },
+      { ...ok, wrong: ['soy', 'es'] },
+    ])
+      expect(g(bad).ok).toBe(false);
   });
 
   it('requires all six verb forms and a known tense', () => {
     const v = { infinitive: 'tener', ru: 'иметь', tense: 'presente', forms };
-    expect(parseImport('verbs', JSON.stringify([v])).ok).toBe(true);
-    expect(parseImport('verbs', JSON.stringify([{ ...v, tense: 'pasado' }])).ok).toBe(false);
-    expect(parseImport('verbs', JSON.stringify([{ ...v, forms: { yo: 'tengo' } }])).ok).toBe(false);
+    const p = (x: object) => parseImport(JSON.stringify({ verbs: [x] }));
+    expect(p(v).ok).toBe(true);
+    expect(p({ ...v, tense: 'pasado' }).ok).toBe(false);
+    expect(p({ ...v, forms: { yo: 'tengo' } }).ok).toBe(false);
   });
 });
 
-describe('JSON Schema and prompts', () => {
-  it('exports a JSON Schema for every kind', () => {
-    for (const kind of KINDS) {
-      const s = JSON.parse(jsonSchemaFor(kind)) as {
-        title: string;
-        properties: { items: unknown };
-      };
-      expect(s.title).toContain(kind);
-      expect(s.properties.items).toBeDefined();
+describe('JSON Schema and prompt', () => {
+  it('exports one JSON Schema with the three sections', () => {
+    const s = JSON.parse(jsonSchemaFor()) as { title: string; properties: object };
+    expect(s.title).toBe('lv_spanish materials import');
+    expect(Object.keys(s.properties)).toEqual(['words', 'grammar', 'verbs']);
+    expect(jsonSchemaFor()).toContain('"vosotros"');
+    expect(jsonSchemaFor()).toContain('"adjective"');
+  });
+
+  it('asks for the article on every noun, the word type and no repeated words', () => {
+    expect(DEFAULT_PROMPT).toContain('EVERY noun MUST start with its definite article');
+    expect(DEFAULT_PROMPT).toContain('each Spanish word appears once');
+    expect(DEFAULT_PROMPT).toContain('"type": one of "noun", "verb"');
+    expect(PREVIOUS_PROMPTS).toEqual({ es: [], pl: [] });
+  });
+
+  it('ends each language prompt with an example that passes its own import schema', () => {
+    for (const lang of [SPANISH, POLISH]) {
+      const example = PROMPT_EXAMPLES[lang.code];
+      expect(importFileSchema(lang).safeParse(example).success).toBe(true);
+      expect(DEFAULT_PROMPT).toContain('Example of the expected output');
     }
-    expect(jsonSchemaFor('verbs')).toContain('"vosotros"');
+    expect(DEFAULT_PROMPT).toContain('"es": "el libro"');
   });
 
-  it('asks for the article on every noun and no repeated words (user, 2026-12-14)', () => {
-    expect(DEFAULT_PROMPTS.words).toContain('EVERY noun MUST start with its definite article');
-    expect(DEFAULT_PROMPTS.words).toContain('each Spanish word appears once');
-    expect(PREVIOUS_PROMPTS.words).not.toContain(DEFAULT_PROMPTS.words);
-  });
-
-  it('gives every prompt examples that pass its own import schema', () => {
-    for (const kind of KINDS) {
-      expect(importFileSchema(kind).safeParse({ items: PROMPT_EXAMPLES[kind] }).success).toBe(true);
-      expect(DEFAULT_PROMPTS[kind]).toContain('Example of the expected output');
-      expect(DEFAULT_PROMPTS[kind]).toContain(JSON.stringify(PROMPT_EXAMPLES[kind][0]));
-      expect(PREVIOUS_PROMPTS[kind]).not.toContain(DEFAULT_PROMPTS[kind]);
-      expect(PREVIOUS_PROMPTS[kind].length).toBeGreaterThan(0);
-    }
-    // Every example noun carries its article (the words prompt's own rule).
-    expect(PROMPT_EXAMPLES.words[0]?.es).toBe('el libro');
-  });
-
-  it('joins a prompt with its schema', () => {
-    const text = promptWithSchema(DEFAULT_PROMPTS.grammar, 'grammar');
-    expect(text.startsWith(DEFAULT_PROMPTS.grammar)).toBe(true);
-    expect(text).toContain(jsonSchemaFor('grammar'));
+  it('joins the prompt with its schema', () => {
+    const text = promptWithSchema(DEFAULT_PROMPT);
+    expect(text.startsWith(DEFAULT_PROMPT)).toBe(true);
+    expect(text).toContain(jsonSchemaFor());
   });
 });
 
@@ -125,5 +147,11 @@ describe('labels and API bodies', () => {
         .success,
     ).toBe(false);
     expect(wordCreateSchema.parse({ es: 'hola', ru: 'привет', topicId: null }).topicId).toBeNull();
+    expect(wordCreateSchema.parse({ es: 'hola', ru: 'привет', type: 'phrase' }).type).toBe(
+      'phrase',
+    );
+    expect(wordCreateSchema.safeParse({ es: 'hola', ru: 'привет', type: 'x' }).success).toBe(false);
+    expect(importBodySchema.safeParse({ topicId: 1, words: [1], dryRun: true }).success).toBe(true);
+    expect(importBodySchema.safeParse({ topicId: 1, items: [1] }).success).toBe(false);
   });
 });

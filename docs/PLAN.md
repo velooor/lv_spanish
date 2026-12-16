@@ -103,10 +103,18 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Offline study in the Android app with smart sync; no answer lost, the server's statistics updated on reconnecting (user, 2026-12-15) [R20] — 2026-12-15; domain, API and web tests, and a browser run as the Android app (offline: 2 answers queued and counted; online: the server got both, the outbox emptied)
 - [x] Fewer sync requests and the session survives switching screens (user, 2026-12-15) [R5, R20] — 2026-12-15; answers sent after a 5 s pause, on leaving Учить and at session end, joined into one request; no progress download after a confirmed send; browser run as the APK: 4 answers → 1 send + 1 check of 133 bytes
 
+## Phase 10 — Materials v2 (user, 2026-12-16; both apps: web, Worker, both D1s, APK offline)
+
+- [x] Verb tables: a verb with three or more persons to ask comes as its whole table (six rows from tiles, two wrong tiles), in «Глаголы» and Mixed, Spanish and Polish, online and offline in the APK [R6] — 2026-12-16; domain, web and offline tests; local preview screenshots on phone and desktop (user's answer: verbs make sense in Polish too)
+- [x] Wrong options of the same word type: `words.type` (migration 0005), required from the AI, optional by hand, shown in the word list [R2, R6] — 2026-12-16; domain and API tests
+- [x] One import JSON (`words`, `grammar`, `verbs`), one prompt, one schema; the three per-kind prompts, schemas and kind tabs removed on request (migration 0005 deletes the stored ones) [R2, R3] — 2026-12-16; domain, API, web and e2e tests
+- [x] Materials: «Администраторы» right after the topics, the long word list last [R19] — 2026-12-16
+- [x] Words: one «Тема» list for showing and adding; a new word shows at once [R4, R14] — 2026-12-16 (before, the list did not reload after «Добавить слово»)
+- [ ] **After this PR is merged and deployed:** Claude classifies every existing word of both production D1s (`lv_spanish`, `lv_polish`) and writes `words.type` once (user, 2026-12-16: "for existing - fulfill by yourself now as one time action")
+
 ## Backlog
 
 - Typed answers (write the word, not only choose)
-- Full verb conjugation tables (fill all six forms)
 - Stats charts over time
 - Undo an import
 - Swipe between screens and pull to refresh, as in lv_banking (not part of the 2026-12-14 redesign)

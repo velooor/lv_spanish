@@ -19,10 +19,10 @@ describe('httpApi', () => {
     await api.words('none');
     await api.updateWord(4, { es: 'a', ru: 'b', topicId: 1 });
     await api.deleteWord(4);
-    await api.importItems('words', 1, [], true);
-    await api.prompts();
-    await api.savePrompt('verbs', 'p');
-    await api.schemas();
+    await api.importItems(1, { words: [] }, true);
+    await api.prompt();
+    await api.savePrompt('p');
+    await api.schema();
     await api.session([1, 2], 'match', '2026-12-14');
     await api.answer('2026-12-14', []);
     await api.stats('2026-12-14');
@@ -35,10 +35,10 @@ describe('httpApi', () => {
       'GET https://x.dev/api/words?topic=none',
       'PUT https://x.dev/api/words/4',
       'DELETE https://x.dev/api/words/4',
-      'POST https://x.dev/api/import/words',
-      'GET https://x.dev/api/prompts',
-      'PUT https://x.dev/api/prompts/verbs',
-      'GET https://x.dev/api/schemas',
+      'POST https://x.dev/api/import',
+      'GET https://x.dev/api/prompt',
+      'PUT https://x.dev/api/prompt',
+      'GET https://x.dev/api/schema',
       'GET https://x.dev/api/session?topics=1,2&mode=match&today=2026-12-14',
       'POST https://x.dev/api/answers',
       'GET https://x.dev/api/stats?today=2026-12-14',

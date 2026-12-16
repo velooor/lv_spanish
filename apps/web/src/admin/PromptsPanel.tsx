@@ -1,11 +1,9 @@
-/** AI prompts per kind: edit, save, copy prompt / schema / both (R3). */
-import type { Kind } from '@lvs/domain';
+/** The AI prompt (one for words, grammar and verbs): edit, save, copy prompt / schema / both (R3). */
 import { useEffect, useState } from 'react';
 import { useApi } from '../api.ts';
 import { usePlatform } from '../platform.ts';
 import { useToast } from '../toast.tsx';
 import { useAsync } from '../useAsync.ts';
-import { KindPills } from './KindPills.tsx';
 import { useAction } from './useAction.ts';
 
 /** What "copy prompt + schema" copies. */
@@ -18,13 +16,12 @@ export const PromptsPanel = () => {
   const toast = useToast();
   const { busy, run } = useAction();
   const { data, error, reload } = useAsync(
-    async () => ({ prompts: await api.prompts(), schemas: await api.schemas() }),
+    async () => ({ prompt: await api.prompt(), schema: await api.schema() }),
     [],
   );
-  const [kind, setKind] = useState<Kind>('words');
   const [text, setText] = useState('');
-  const saved = data?.prompts.find((p) => p.kind === kind)?.text ?? '';
-  const schema = data?.schemas.find((s) => s.kind === kind)?.json ?? '';
+  const saved = data?.prompt.text ?? '';
+  const schema = data?.schema.json ?? '';
   useEffect(() => {
     setText(saved);
   }, [saved]);
@@ -33,11 +30,13 @@ export const PromptsPanel = () => {
     await platform.copy(value);
     toast(`${what} скопирован`);
   };
-  if (error) return <p className="error">Не удалось загрузить промпты: {error}</p>;
+  if (error) return <p className="error">Не удалось загрузить промпт: {error}</p>;
   return (
     <section className="panel" aria-labelledby="prompts-h">
-      <h2 id="prompts-h">Промпты для ИИ</h2>
-      <KindPills kind={kind} onChange={setKind} label="Промпт для" />
+      <h2 id="prompts-h">Промпт для ИИ</h2>
+      <p className="muted">
+        Один промпт на слова, грамматику и глаголы: ИИ вернёт один JSON для импорта.
+      </p>
       <label className="field">
         Текст промпта
         <textarea
@@ -80,7 +79,7 @@ export const PromptsPanel = () => {
           className="btn"
           disabled={busy || text === saved || text.trim() === ''}
           onClick={() =>
-            void run(() => api.savePrompt(kind, text), 'Промпт сохранён').then((ok) => {
+            void run(() => api.savePrompt(text), 'Промпт сохранён').then((ok) => {
               if (ok) reload();
             })
           }

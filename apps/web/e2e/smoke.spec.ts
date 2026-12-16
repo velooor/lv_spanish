@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 const words = [
-  { es: 'hola', ru: 'привет' },
-  { es: 'adiós', ru: 'пока' },
-  { es: 'la casa', ru: 'дом' },
-  { es: 'el libro', ru: 'книга' },
-  { es: 'la mesa', ru: 'стол' },
+  { es: 'hola', ru: 'привет', type: 'phrase' },
+  { es: 'adiós', ru: 'пока', type: 'phrase' },
+  { es: 'la casa', ru: 'дом', type: 'noun' },
+  { es: 'el libro', ru: 'книга', type: 'noun' },
+  { es: 'la mesa', ru: 'стол', type: 'noun' },
 ];
 
 test('add a topic, import words, learn them and see progress', async ({ page }) => {
@@ -19,7 +19,7 @@ test('add a topic, import words, learn them and see progress', async ({ page }) 
   await page.getByRole('button', { name: 'Добавить тему' }).click();
   await expect(page.getByText('Unidad 1. Saludos').first()).toBeVisible();
 
-  await page.getByRole('textbox', { name: /JSON от ИИ/ }).fill(JSON.stringify({ items: words }));
+  await page.getByRole('textbox', { name: /JSON от ИИ/ }).fill(JSON.stringify({ words }));
   await page.getByRole('button', { name: 'Проверить' }).click();
   await expect(page.getByText('Будет добавлено:')).toBeVisible();
   await page.getByRole('button', { name: 'Сохранить 5' }).click();

@@ -223,6 +223,9 @@ const KeysLegend = () => (
       <kbd>Enter</kbd>дальше
     </span>
     <span>
+      <kbd>⌫</kbd>убрать из таблицы
+    </span>
+    <span>
       <kbd>Пробел</kbd>перевернуть
     </span>
     <span>
