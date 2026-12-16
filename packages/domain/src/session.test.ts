@@ -187,6 +187,22 @@ describe('buildSession — mixed: related verb and grammar tasks (user, 2026-12-
     expect(s.exercises.filter((e) => e.type === 'gap').length).toBeGreaterThanOrEqual(3);
   });
 
+  it('opens with new-word cards even when many learned words are due (2026-12-16)', () => {
+    const ws = words(60);
+    const progress: ProgressMap = new Map(
+      ws
+        .slice(0, 40)
+        .flatMap((w) => [
+          [progressKey('word', w.id, 'es-ru'), st({ box: 1, dueOn: '2026-12-10' })] as const,
+          [progressKey('word', w.id, 'ru-es'), st({ box: 1, dueOn: '2026-12-10' })] as const,
+        ]),
+    );
+    const s = buildSession(input({ words: ws, bank: ws, progress, size: 20 }));
+    const learn = s.exercises.filter((e) => e.type === 'learn');
+    expect(learn).toHaveLength(4);
+    expect(s.exercises[0]?.type).toBe('learn');
+  });
+
   it('uses each related task once, even when two words lead to it', () => {
     const ws = [tener, { ...tener, id: 52, ru: 'обладать' }];
     const s = buildSession(input({ words: ws, bank: [...ws, ...words(3)], grammar: [tiene] }));

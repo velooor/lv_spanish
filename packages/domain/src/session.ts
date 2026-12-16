@@ -451,12 +451,25 @@ const withMatchRounds = (exercises: Exercise[], input: SessionInput): Exercise[]
   return out;
 };
 
-/** Mixed: among new items, words come first, so a fresh topic opens with word cards (R5). */
+/**
+ * Mixed: the first chunk of new words always opens the session, so a learner with many due words
+ * still meets new ones (user, 2026-12-16: Mixed showed no new-word cards); then due items, then
+ * more new words, then new grammar and verbs (R5).
+ */
 const newWordsFirst = (units: Unit[]): Unit[] => {
-  const rank = (u: Unit) => (u.state !== undefined ? 0 : u.kind === 'word' ? 1 : 2);
+  let reserved = 0;
+  const rank = (u: Unit) => {
+    if (u.state !== undefined) return 1;
+    if (u.kind !== 'word') return 3;
+    if (u.direction === 'es-ru' && reserved < LEARN_CHUNK) {
+      reserved++;
+      return 0;
+    }
+    return 2;
+  };
   return units
-    .map((u, i) => ({ u, i }))
-    .sort((a, b) => rank(a.u) - rank(b.u) || a.i - b.i)
+    .map((u, i) => ({ u, i, r: rank(u) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
     .map((x) => x.u);
 };
 

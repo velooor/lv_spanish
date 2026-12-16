@@ -111,6 +111,8 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] Materials: «Администраторы» right after the topics, the long word list last [R19] — 2026-12-16
 - [x] Words: one «Тема» list for showing and adding; a new word shows at once [R4, R14] — 2026-12-16 (before, the list did not reload after «Добавить слово»)
 - [x] Every existing word of both production D1s classified and `words.type` written once, so test options are of the same type (user, 2026-12-16: "for existing - fulfill by yourself now as one time action") [R6] — 2026-12-16; `lv_spanish` 488 words, `lv_polish` 941, none left NULL; Polish multi-word nouns typed noun, verb phrases verb; the write bumped `materials_version`, so the APK downloads the typed words on its next sync
+- [x] Mixed shows new-word cards again: with many learned words due they used up the word share and no new word came (user, 2026-12-16) [R5, R6] — 2026-12-16; domain test that fails without the fix
+- [x] Duplicate check on import checked for words, grammar and verbs (user, 2026-12-16) [R2] — 2026-12-16; already in place for all three (bank-wide, case and spaces ignored, also within the paste); added the missing grammar and verb near-duplicate test; no duplicates in either production D1
 
 ## Backlog
 

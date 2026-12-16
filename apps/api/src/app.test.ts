@@ -181,6 +181,27 @@ describe('import (R2: one file with words, grammar and verbs; user 2026-12-16)',
     expect((await call<{ type: string }[]>('GET', '/words')).body[0]?.type).toBe('verb');
   });
 
+  it('skips near-duplicate grammar items and verb tenses, in the bank and in the paste', async () => {
+    const { body: t } = await call<{ id: number }>('POST', '/topics', { title: 'T' });
+    await call('POST', '/import', { topicId: t.id, grammar: [g], verbs: [v] });
+    const r = await call('POST', '/import', {
+      topicId: t.id,
+      grammar: [
+        { ...g, sentence: 'yo  ___ ana.', answer: 'Soy' },
+        { ...g, sentence: 'Tú ___ Ana.', answer: 'eres' },
+        { ...g, sentence: 'TÚ ___ ANA.', answer: 'Eres' },
+      ],
+      verbs: [
+        { ...v, infinitive: 'TENER ' },
+        { ...v, tense: 'indefinido' },
+      ],
+    });
+    expect(r.body).toMatchObject({
+      added: { grammar: 1, verbs: 1 },
+      duplicates: ['yo  [Soy] ana.', 'TÚ [Eres] ANA.', 'TENER (presente)'],
+    });
+  });
+
   it('skips near-duplicates: other letter case or extra spaces, in the bank and in the paste', async () => {
     const { body: t } = await call<{ id: number }>('POST', '/topics', { title: 'T' });
     await call('POST', '/words', { es: 'el libro', ru: 'книга' });
