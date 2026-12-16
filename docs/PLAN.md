@@ -110,7 +110,7 @@ Requirement ids in brackets. Reviews: after each phase (and when a run of autono
 - [x] One import JSON (`words`, `grammar`, `verbs`), one prompt, one schema; the three per-kind prompts, schemas and kind tabs removed on request (migration 0005 deletes the stored ones) [R2, R3] — 2026-12-16; domain, API, web and e2e tests
 - [x] Materials: «Администраторы» right after the topics, the long word list last [R19] — 2026-12-16
 - [x] Words: one «Тема» list for showing and adding; a new word shows at once [R4, R14] — 2026-12-16 (before, the list did not reload after «Добавить слово»)
-- [ ] **After this PR is merged and deployed:** Claude classifies every existing word of both production D1s (`lv_spanish`, `lv_polish`) and writes `words.type` once (user, 2026-12-16: "for existing - fulfill by yourself now as one time action")
+- [x] Every existing word of both production D1s classified and `words.type` written once, so test options are of the same type (user, 2026-12-16: "for existing - fulfill by yourself now as one time action") [R6] — 2026-12-16; `lv_spanish` 488 words, `lv_polish` 941, none left NULL; Polish multi-word nouns typed noun, verb phrases verb; the write bumped `materials_version`, so the APK downloads the typed words on its next sync
 
 ## Backlog
 
