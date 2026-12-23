@@ -46,7 +46,7 @@ export const fakeApi = (over: Partial<Api> = {}): Api => ({
   prompt: vi.fn(() => Promise.resolve({ text: 'Materials prompt', updatedAt: '' })),
   savePrompt: vi.fn((text: string) => Promise.resolve({ text, updatedAt: '' })),
   schema: vi.fn(() => Promise.resolve({ json: '{"s":1}' })),
-  session: vi.fn(() => Promise.resolve({ practice: false, exercises: [] })),
+  session: vi.fn(() => Promise.resolve({ lesson: 'new' as const, practice: false, exercises: [] })),
   answer: vi.fn(() => Promise.resolve()),
   stats: vi.fn(() =>
     Promise.resolve({

@@ -24,7 +24,9 @@ const choice: Exercise = {
 };
 
 const withSession = (exercises: Exercise[], practice = false) =>
-  fakeApi({ session: vi.fn(() => Promise.resolve({ practice, exercises })) });
+  fakeApi({
+    session: vi.fn(() => Promise.resolve({ lesson: 'repeat' as const, practice, exercises })),
+  });
 
 describe('chosenTopics', () => {
   it('defaults to all topics and drops deleted ones (R5)', () => {
@@ -43,7 +45,7 @@ describe('Train', () => {
   it('opens all topics in mixed mode with a learn card, then tests it', async () => {
     const { api } = renderWith(<Train />, withSession([learn, choice]));
     expect(await screen.findByText('Новое слово')).toBeInTheDocument();
-    expect(api.session).toHaveBeenCalledWith([1, 2], 'mixed', '2026-12-14');
+    expect(api.session).toHaveBeenCalledWith([1, 2], 'mixed', '2026-12-14', 1);
     fireEvent.click(screen.getByRole('button', { name: 'Показать перевод' }));
     expect(screen.getByText('приветствие')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Запомнил' }));
@@ -80,7 +82,24 @@ describe('Train', () => {
 
   it('says when it is practice and when there is nothing to learn', async () => {
     renderWith(<Train />, withSession([choice], true));
-    expect(await screen.findByText(/дополнительная практика/)).toBeInTheDocument();
+    expect(await screen.findByText(/Повторение.*дополнительная практика/)).toBeInTheDocument();
+  });
+
+  it('says what the lesson is and counts finished lessons, a repeat every sixth (user, 2026-12-23)', async () => {
+    const platform = fakePlatform();
+    platform.store.set('lvs.lesson.mixed', '5');
+    const fresh = fakeApi({
+      session: vi.fn(() =>
+        Promise.resolve({ lesson: 'new' as const, practice: false, exercises: [choice] }),
+      ),
+    });
+    const { api } = renderWith(<Train />, fresh, platform);
+    expect(await screen.findByText('Новый материал.')).toBeInTheDocument();
+    expect(api.session).toHaveBeenCalledWith([1, 2], 'mixed', '2026-12-14', 5);
+    fireEvent.click(screen.getByRole('button', { name: 'дом' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Дальше' }));
+    expect(await screen.findByText('¡Muy bien!')).toBeInTheDocument();
+    expect(platform.store.get('lvs.lesson.mixed')).toBe('6');
   });
 
   it('shows an empty state for a topic without material', async () => {
@@ -109,7 +128,7 @@ describe('Train', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Тест' }));
     expect(platform.store.get('lvs.mode')).toBe('test');
     await waitFor(() => {
-      expect(api.session).toHaveBeenLastCalledWith([1, 2], 'test', '2026-12-14');
+      expect(api.session).toHaveBeenLastCalledWith([1, 2], 'test', '2026-12-14', 1);
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Все темы ▾/ }));
@@ -118,7 +137,7 @@ describe('Train', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
     expect(platform.store.get('lvs.topics')).toBe('[1]');
     await waitFor(() => {
-      expect(api.session).toHaveBeenLastCalledWith([1], 'test', '2026-12-14');
+      expect(api.session).toHaveBeenLastCalledWith([1], 'test', '2026-12-14', 1);
     });
     expect(screen.getByRole('button', { name: /Тема 1 ▾/ })).toBeInTheDocument();
   });
@@ -145,7 +164,9 @@ describe('Train', () => {
     renderWith(
       <Train />,
       fakeApi({
-        session: vi.fn(() => Promise.resolve({ practice: false, exercises: [choice] })),
+        session: vi.fn(() =>
+          Promise.resolve({ lesson: 'new' as const, practice: false, exercises: [choice] }),
+        ),
         answer: vi.fn(() => Promise.reject(new Error('500'))),
       }),
     );

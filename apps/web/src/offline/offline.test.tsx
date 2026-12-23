@@ -150,11 +150,10 @@ describe('the copy on the device', () => {
       })),
     );
     expect((await api.stats('2026-12-15')).today).toEqual({ answers: 6, correct: 5 });
-    // Only the wrong person is due again today: one single form, no table.
+    // Nothing is new any more, so the lesson is a repeat of the verb, from the answers on the phone.
     const again = await api.session([1], 'verbs', '2026-12-15');
-    expect(again.exercises).toEqual([
-      expect.objectContaining({ type: 'verb', direction: 'p3', answer: 'tenemos' }),
-    ]);
+    expect(again.lesson).toBe('repeat');
+    expect(again.exercises).toEqual([expect.objectContaining({ type: 'table', itemId: 9 })]);
   });
 
   it('asks only for what changed', async () => {

@@ -4,6 +4,7 @@ import type { Platform } from '../platform.ts';
 
 const TOPICS = 'lvs.topics';
 const MODE = 'lvs.mode';
+const LESSON = 'lvs.lesson.';
 
 export const readTopics = (p: Platform): number[] | null => {
   try {
@@ -22,6 +23,15 @@ export const readMode = (p: Platform): Mode => {
 };
 export const saveMode = (p: Platform, m: Mode) => {
   p.store.set(MODE, m);
+};
+
+/** The number of the lesson to build next in a mode, from 1; every 6th is a repeat (user, 2026-12-23). */
+export const readLesson = (p: Platform, m: Mode): number => {
+  const n = Number(p.store.get(LESSON + m));
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+};
+export const saveLesson = (p: Platform, m: Mode, n: number) => {
+  p.store.set(LESSON + m, String(n));
 };
 
 export const MODE_LABELS: Record<Mode, string> = {

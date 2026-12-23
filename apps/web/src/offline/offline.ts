@@ -254,7 +254,7 @@ const localApi = (
   return {
     ...http,
     topics: async () => (await copy()).topics,
-    session: async (topics, mode, today) => {
+    session: async (topics, mode, today, lesson = 1) => {
       const s = await copy();
       return buildSession({
         ...materialFor(s, topics, mode),
@@ -263,6 +263,7 @@ const localApi = (
         mode,
         today,
         size: SESSION_SIZE,
+        lesson,
         rng,
       });
     },

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { compareByPriority, INTERVALS, isDue, levelOf, review, type ReviewState } from './srs.ts';
+import {
+  compareByAge,
+  compareByPriority,
+  INTERVALS,
+  isDue,
+  levelOf,
+  review,
+  type ReviewState,
+} from './srs.ts';
 
 const T = '2026-12-14';
 const state = (p: Partial<ReviewState>): ReviewState => ({
@@ -79,5 +87,16 @@ describe('compareByPriority', () => {
     expect(sort([b, a])).toEqual([a, b]);
     expect(compareByPriority(a, a, T)).toBe(0);
     expect(compareByPriority(undefined, undefined, T)).toBe(0);
+  });
+});
+
+describe('compareByAge (repeat lessons, user 2026-12-23)', () => {
+  it('puts the oldest day first and a never-seen item last', () => {
+    expect(['2026-12-05', undefined, '2026-11-01'].sort(compareByAge)).toEqual([
+      '2026-11-01',
+      '2026-12-05',
+      undefined,
+    ]);
+    expect(compareByAge('2026-11-01', '2026-11-01')).toBe(0);
   });
 });

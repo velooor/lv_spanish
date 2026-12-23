@@ -28,8 +28,8 @@ Brought by the user on 2026-12-14. The learner is at Spanish level A1, has gaps 
 ## Training
 
 - **R5. Start.** Opening the app goes straight to training. Until the learner picks topics, all topics are trained (user, 2026-12-15; before, only the first topic). The learner picks the topics to train: one, several or all; the choice is remembered on the device. Switching to another screen and back does not break the session in progress: it resumes at the same exercise, or at the next one when that one was answered (user, 2026-12-15; web and Android). A new topic choice, mode or day, or «Ещё раз», starts a new one.
-- **R6. Modes.**
-  - **Mixed** (default): new words are first shown as a learn card, then tested; due words are tested; items mix modes below. A word that is a verb, or that a grammar task uses, brings those tasks right after it (its conjugation, the gaps it fills), and grammar and verbs always get room in the session (user, 2026-12-15).
+- **R6. Modes.** **Lessons** (user, 2026-12-23): in every mode, five lessons of new material (5 new words; never-seen grammar and verbs) are followed by one **repeat lesson** of what was already seen, the longest untouched first; the same in the web and the Android app. Learn shows its cards and then tests them, so a lesson never repeats the last one's words.
+  - **Mixed** (default): new words are first shown as a learn card, then tested (a lesson of new material only); repeats are a lesson of their own; items mix modes below. A word that is a verb, or that a grammar task uses, brings those tasks right after it (its conjugation, the gaps it fills), and grammar and verbs always get room in the session (user, 2026-12-15).
   - **Learn**: cards with the Spanish word; tap to flip to the Russian translation and note.
   - **Test**: a word and 4 options, exactly one correct; both directions (ES → RU and RU → ES). The wrong options are words of the same type when the bank has enough (a verb is answered among verbs; user, 2026-12-16), else any words.
   - **Match**: 5 pairs on two columns, tap a word then its translation; built from the word bank of the chosen topics; both directions.

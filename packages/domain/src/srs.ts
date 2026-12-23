@@ -74,6 +74,10 @@ export const compareByPriority = (
   return a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0;
 };
 
+/** Oldest day first; a missing day (never seen) goes last. For repeat lessons: oldest untouched first. */
+export const compareByAge = (a: Day | undefined, b: Day | undefined): number =>
+  a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : a < b ? -1 : 1;
+
 export type Level = 'new' | 'learning' | 'known';
 
 export const levelOf = (s: ReviewState | undefined): Level =>

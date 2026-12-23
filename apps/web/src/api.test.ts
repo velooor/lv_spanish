@@ -39,7 +39,7 @@ describe('httpApi', () => {
       'GET https://x.dev/api/prompt',
       'PUT https://x.dev/api/prompt',
       'GET https://x.dev/api/schema',
-      'GET https://x.dev/api/session?topics=1,2&mode=match&today=2026-12-14',
+      'GET https://x.dev/api/session?topics=1,2&mode=match&today=2026-12-14&lesson=1',
       'POST https://x.dev/api/answers',
       'GET https://x.dev/api/stats?today=2026-12-14',
     ]);

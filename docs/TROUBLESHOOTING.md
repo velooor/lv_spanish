@@ -63,6 +63,8 @@ Keep entries short. If a fix became a rule, link the rule instead of repeating i
 
 ## Web UI
 
+- **Every lesson in Карточки / Микс shows the same words.** · Learn cards wrote no progress, so their words stayed new, and Mixed mixed due repeats into every session. · Lessons now come as five of new material, then one repeat (`pickLesson`); Learn tests its cards so they are answered (ARCHITECTURE § Sessions). · 2026-12-23
+
 - **The local preview answers `500` on a new route (for example `/api/sync`).** · The local D1 (`.wrangler/state`) was created before a new migration; `wrangler dev` does not apply migrations. · `npx wrangler d1 migrations apply DB --local` in `apps/api` (with `--env polish --persist-to <dir>` for the Polish preview). · 2026-12-15
 - **The menu highlight sits off its tab, sometimes past the nav's edge, so the menu looks broken (web and APK).** · The highlight was measured only when the screen changed; the tabs then changed size (the admin's «Материалы» tab arrives with `/me`, R19, and the web font loads late). · `Nav.tsx` measures again on a `ResizeObserver` over the tabs and when their number changes; `Design.test.tsx` pins it. · 2026-12-15
 - **A CSS rule like `min-width: min(100%, max-content)` does nothing.** · `max-content` (and the other intrinsic keywords) are not allowed inside `min()`/`max()`/`clamp()`, so the whole declaration is invalid and ignored. · Use `min-width: auto` on a flex item (its min-content) with `flex: 1 1 auto`, plus `max-width: 100%`. · 2026-12-15
