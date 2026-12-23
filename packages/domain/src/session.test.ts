@@ -6,6 +6,7 @@ import {
   buildSession,
   type Exercise,
   materialFor,
+  NEW_WORDS_PER_LESSON,
   relatedTo,
   type SessionInput,
 } from './session.ts';
@@ -24,12 +25,7 @@ const st = (p: Partial<ReviewState> = {}): ReviewState => ({
 
 /** Progress where only these persons of a verb are due: fewer than three ask single forms. */
 const duePersons = (verbId: number, due: number[]): ProgressMap =>
-  new Map(
-    [0, 1, 2, 3, 4, 5].map((i) => [
-      progressKey('verb', verbId, `p${String(i)}`),
-      st(due.includes(i) ? { dueOn: TODAY } : {}),
-    ]),
-  );
+  new Map(due.map((i) => [progressKey('verb', verbId, `p${String(i)}`), st({ dueOn: TODAY })]));
 
 const input = (p: Partial<SessionInput> = {}): SessionInput => {
   const ws = words(6);
@@ -58,13 +54,14 @@ describe('buildSession — mixed', () => {
     expect(choice?.type === 'choice' && choice.direction).toBe('es-ru');
   });
 
-  it('limits new words per session and chunks learn cards by four', () => {
+  it('brings five new words per lesson: their cards, then their tests (user, 2026-12-23)', () => {
     const s = buildSession(input({ words: words(20), bank: words(20) }));
     const t = types(s.exercises).filter((x) => x !== 'match');
-    expect(t.filter((x) => x === 'learn')).toHaveLength(8);
-    expect(t.slice(0, 8)).toEqual([
-      ...Array<string>(4).fill('learn'),
-      ...Array<string>(4).fill('choice'),
+    expect(s.lesson).toBe('new');
+    expect(t.filter((x) => x === 'learn')).toHaveLength(NEW_WORDS_PER_LESSON);
+    expect(t.slice(0, 10)).toEqual([
+      ...Array<string>(5).fill('learn'),
+      ...Array<string>(5).fill('choice'),
     ]);
   });
 
@@ -93,14 +90,17 @@ describe('buildSession — mixed', () => {
     expect(s.exercises).toHaveLength(12);
   });
 
-  it('keeps a word that keeps being forgotten first in line (R7)', () => {
+  it('a repeat lesson asks only seen words, the longest untouched first (user, 2026-12-23)', () => {
     const progress: ProgressMap = new Map([
-      [progressKey('word', 5, 'es-ru'), st({ box: 0, dueOn: TODAY, lapses: 5 })],
-      [progressKey('word', 3, 'es-ru'), st({ box: 2, dueOn: TODAY })],
+      [progressKey('word', 5, 'es-ru'), st({ lastSeen: '2026-12-01' })],
+      [progressKey('word', 3, 'es-ru'), st({ lastSeen: '2026-11-01' })],
+      [progressKey('word', 4, 'es-ru'), st({ lastSeen: '2026-12-10' })],
     ]);
-    const s = buildSession(input({ progress, mode: 'test' }));
-    const first = s.exercises[0];
-    expect(first?.type === 'choice' && first.itemId).toBe(5);
+    const s = buildSession(input({ progress, mode: 'test', lesson: 6 }));
+    expect(s.lesson).toBe('repeat');
+    const ids = s.exercises.map((e) => e.type === 'choice' && e.itemId);
+    expect([...new Set(ids)]).toEqual([3, 5, 4]);
+    expect(types(s.exercises)).not.toContain('learn');
   });
 
   it('inserts a match round every eight exercises', () => {
@@ -124,7 +124,13 @@ describe('buildSession — mixed', () => {
     // A new verb comes as its whole table (user, 2026-12-16).
     expect(types(s.exercises).sort()).toEqual(['gap', 'table']);
     const two = buildSession(
-      input({ words: [], bank: [], verbs: [verb(1)], progress: duePersons(1, [0, 4]) }),
+      input({
+        words: [],
+        bank: [],
+        verbs: [verb(1)],
+        progress: duePersons(1, [0, 4]),
+        lesson: 6,
+      }),
     );
     expect(types(two.exercises)).toEqual(['verb', 'verb']);
   });
@@ -183,11 +189,11 @@ describe('buildSession — mixed: related verb and grammar tasks (user, 2026-12-
     const s = buildSession(
       input({ words: ws, bank: ws, size: 18, grammar: [grammar(80), grammar(81), grammar(82)] }),
     );
-    expect(s.exercises).toHaveLength(18);
-    expect(s.exercises.filter((e) => e.type === 'gap').length).toBeGreaterThanOrEqual(3);
+    expect(s.exercises.filter((e) => e.type === 'learn')).toHaveLength(5);
+    expect(s.exercises.filter((e) => e.type === 'gap')).toHaveLength(3);
   });
 
-  it('opens with new-word cards even when many learned words are due (2026-12-16)', () => {
+  it('a lesson of new material has no learned words, however many are due (user, 2026-12-23)', () => {
     const ws = words(60);
     const progress: ProgressMap = new Map(
       ws
@@ -198,9 +204,59 @@ describe('buildSession — mixed: related verb and grammar tasks (user, 2026-12-
         ]),
     );
     const s = buildSession(input({ words: ws, bank: ws, progress, size: 20 }));
-    const learn = s.exercises.filter((e) => e.type === 'learn');
-    expect(learn).toHaveLength(4);
+    expect(s.lesson).toBe('new');
+    expect(s.exercises.filter((e) => e.type === 'learn')).toHaveLength(5);
     expect(s.exercises[0]?.type).toBe('learn');
+    expect(s.exercises.every((e) => e.type === 'match' || ('itemId' in e && e.itemId > 40))).toBe(
+      true,
+    );
+  });
+
+  it('a repeat lesson in Mixed has no cards and no new items, oldest first, tables included', () => {
+    const ws = words(8);
+    const progress = new Map<string, ReviewState>([
+      [progressKey('word', 1, 'es-ru'), st({ lastSeen: '2026-12-05' })],
+      [progressKey('word', 2, 'es-ru'), st({ lastSeen: '2026-11-20' })],
+      ...[0, 1, 2, 3, 4, 5]
+        .map((i) => [progressKey('verb', 1, `p${String(i)}`), st()] as const)
+        .map(([k, v]) => [k, { ...v, lastSeen: '2026-11-01' }] as const),
+    ]);
+    const s = buildSession(
+      input({ words: ws, bank: ws, verbs: [verb(1)], grammar: [grammar(1)], progress, lesson: 6 }),
+    );
+    expect(s.lesson).toBe('repeat');
+    expect(s.practice).toBe(true);
+    // The table's persons are the oldest; then word 2 (both directions), then word 1.
+    expect(types(s.exercises)).toEqual(['table', 'choice', 'choice', 'choice', 'choice']);
+    expect([...new Set(s.exercises.slice(1).map((e) => e.type === 'choice' && e.itemId))]).toEqual([
+      2, 1,
+    ]);
+  });
+
+  it('falls back to the other kind of lesson when one is empty', () => {
+    const ws = words(3);
+    expect(buildSession(input({ words: ws, bank: ws, lesson: 6 })).lesson).toBe('new');
+    const progress = new Map(ws.map((w) => [progressKey('word', w.id, 'es-ru'), st()]));
+    const s = buildSession(input({ words: ws, bank: ws, progress, lesson: 1 }));
+    expect(s.lesson).toBe('repeat');
+    expect(s.exercises.length).toBeGreaterThan(0);
+  });
+
+  it('the next lesson brings other words once the first was answered', () => {
+    const ws = words(12);
+    let progress: ProgressMap = new Map();
+    const seen = new Set<number>();
+    for (let lesson = 1; lesson <= 5; lesson++) {
+      const s = buildSession(input({ words: ws, bank: ws, progress, lesson, size: 20 }));
+      const cards = s.exercises.filter((e) => e.type === 'learn').map((e) => e.itemId);
+      for (const id of cards) expect(seen.has(id)).toBe(false);
+      for (const id of cards) seen.add(id);
+      progress = new Map([
+        ...progress,
+        ...cards.map((id) => [progressKey('word', id, 'es-ru'), st()] as const),
+      ]);
+    }
+    expect(seen.size).toBe(12);
   });
 
   it('uses each related task once, even when two words lead to it', () => {
@@ -246,7 +302,13 @@ describe('buildSession — exercises', () => {
 
   it('offers the regular guess among verb options', () => {
     const s = buildSession(
-      input({ words: [], verbs: [verb(1)], mode: 'verbs', progress: duePersons(1, [0, 1]) }),
+      input({
+        words: [],
+        verbs: [verb(1)],
+        mode: 'verbs',
+        progress: duePersons(1, [0, 1]),
+        lesson: 6,
+      }),
     );
     expect(s.exercises).toHaveLength(2);
     const yo = s.exercises.find((e) => e.type === 'verb' && e.direction === 'p0');
@@ -259,13 +321,46 @@ describe('buildSession — exercises', () => {
 describe('buildSession — learn and match', () => {
   const run = (mode: Mode, p: Partial<SessionInput> = {}) => buildSession(input({ mode, ...p }));
 
-  it('learn shows each word once, new first', () => {
+  it('learn shows five new cards, then tests those words (user, 2026-12-23)', () => {
     const progress: ProgressMap = new Map([
       [progressKey('word', 1, 'es-ru'), st({ dueOn: TODAY })],
     ]);
-    const s = run('learn', { progress, size: 3 });
-    expect(types(s.exercises)).toEqual(['learn', 'learn', 'learn']);
-    expect(s.exercises[0]).toMatchObject({ itemId: 1 });
+    const s = run('learn', { progress, words: words(9), bank: words(9) });
+    expect(types(s.exercises)).toEqual([
+      ...Array<string>(5).fill('learn'),
+      ...Array<string>(5).fill('choice'),
+    ]);
+    const cards = s.exercises.slice(0, 5).map((e) => e.type === 'learn' && e.itemId);
+    expect(new Set(cards).size).toBe(5);
+    expect(cards).not.toContain(1);
+  });
+
+  it('a test lesson of new words takes five words, both directions', () => {
+    const s = run('test', { words: words(9), bank: words(9) });
+    expect(new Set(s.exercises.map((e) => e.type === 'choice' && e.itemId)).size).toBe(5);
+    expect(s.exercises).toHaveLength(10);
+  });
+
+  it('match takes never-seen words in a new lesson and the oldest in a repeat one', () => {
+    const ws = words(10);
+    const progress = new Map(
+      ws
+        .slice(0, 5)
+        .map((w, i) => [
+          progressKey('word', w.id, 'es-ru'),
+          st({ lastSeen: `2026-11-0${String(i + 1)}` }),
+        ]),
+    );
+    const ids = (lesson: number) =>
+      (
+        run('match', { words: ws, bank: ws, progress, lesson, size: 5 }).exercises[0] as {
+          pairs: { itemId: number }[];
+        }
+      ).pairs
+        .map((p) => p.itemId)
+        .sort((a, b) => a - b);
+    expect(ids(1)).toEqual([6, 7, 8, 9, 10]);
+    expect(ids(6)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('match builds rounds of five pairs, alternating direction', () => {
@@ -395,11 +490,23 @@ describe('buildSession — verb tables (user, 2026-12-16: "fill the whole table"
 
   it('keeps single forms for two due persons, and a table for three', () => {
     const two = buildSession(
-      input({ words: [], verbs: [verb(1)], mode: 'verbs', progress: duePersons(1, [2, 5]) }),
+      input({
+        words: [],
+        verbs: [verb(1)],
+        mode: 'verbs',
+        progress: duePersons(1, [2, 5]),
+        lesson: 6,
+      }),
     );
     expect(types(two.exercises)).toEqual(['verb', 'verb']);
     const three = buildSession(
-      input({ words: [], verbs: [verb(1)], mode: 'verbs', progress: duePersons(1, [0, 2, 5]) }),
+      input({
+        words: [],
+        verbs: [verb(1)],
+        mode: 'verbs',
+        progress: duePersons(1, [0, 2, 5]),
+        lesson: 6,
+      }),
     );
     expect(types(three.exercises)).toEqual(['table']);
   });

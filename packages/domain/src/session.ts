@@ -12,7 +12,7 @@ import {
 import { normText } from './dedupe.ts';
 import { type Rng, shuffle } from './random.ts';
 import type { ItemKind, Mode } from './schemas.ts';
-import { compareByPriority, isDue, type ReviewState } from './srs.ts';
+import { compareByAge, compareByPriority, isDue, type ReviewState } from './srs.ts';
 import { type Language, SPANISH } from './language.ts';
 
 export interface LearnExercise {
@@ -97,6 +97,11 @@ export interface SessionInput {
    */
   related?: { grammar: readonly Grammar[]; verbs: readonly Verb[] };
   progress: ProgressMap;
+  /**
+   * The lesson's number in this mode, from 1 (the client counts them): every `REPEAT_EVERY`-th is a
+   * repeat lesson, the others bring new material (user, 2026-12-23). 1 when absent.
+   */
+  lesson?: number;
   /** The language being learned (persons, tenses, articles); Spanish when absent. */
   language?: Language;
   mode: Mode;
@@ -106,7 +111,9 @@ export interface SessionInput {
 }
 
 export interface Session {
-  /** True when nothing was due or new, so not-due items are practised. */
+  /** What the lesson is: new material only, or a repeat of what was seen, oldest first. */
+  lesson: 'new' | 'repeat';
+  /** True in a repeat lesson when nothing in it is due, so the items are extra practice. */
   practice: boolean;
   exercises: Exercise[];
 }
@@ -116,8 +123,11 @@ export const OPTIONS = 4;
 export const SAMPLE_FROM = 64;
 export const MATCH_PAIRS = 5;
 export const MATCH_EVERY = 8;
-export const NEW_PER_SESSION = 8;
-const LEARN_CHUNK = 4;
+/** New words in a lesson of new material: their cards, then their tests (user, 2026-12-23). */
+export const NEW_WORDS_PER_LESSON = 5;
+/** After this many lessons of new material comes one repeat lesson: every 6th (user, 2026-12-23). */
+export const REPEAT_EVERY = 6;
+export const isRepeatLesson = (lesson: number): boolean => lesson % REPEAT_EVERY === 0;
 /** A verb with at least this many persons to ask in a session is asked as one whole table. */
 export const TABLE_MIN = 3;
 /** Wrong tiles added to a table. */
@@ -128,6 +138,11 @@ interface Unit {
   id: number;
   direction: Direction;
   state: ReviewState | undefined;
+  /**
+   * When the item was last answered; undefined when never (a new item). A word's two directions
+   * share it: once one was answered, the other is not new material any more.
+   */
+  seen: Day | undefined;
   /** A whole verb table: the persons it asks (their progress units). */
   table?: Unit[];
 }
@@ -160,41 +175,66 @@ const unitsOf = (
   ruEsAfterEsRu: boolean,
 ): Unit[] => {
   const st = (k: ItemKind, id: number, d: Direction) => input.progress.get(progressKey(k, id, d));
+  const unit = (
+    kind: ItemKind,
+    id: number,
+    direction: Direction,
+    state: ReviewState | undefined,
+    sibling?: ReviewState,
+  ): Unit => ({ kind, id, direction, state, seen: (state ?? sibling)?.lastSeen });
   const units: Unit[] = [];
   if (kinds.includes('word'))
     for (const w of input.words) {
       const esRu = st('word', w.id, 'es-ru');
-      units.push({ kind: 'word', id: w.id, direction: 'es-ru', state: esRu });
+      const ruEs = st('word', w.id, 'ru-es');
+      units.push(unit('word', w.id, 'es-ru', esRu, ruEs));
       if (!ruEsAfterEsRu || (esRu !== undefined && esRu.box > 0))
-        units.push({
-          kind: 'word',
-          id: w.id,
-          direction: 'ru-es',
-          state: st('word', w.id, 'ru-es'),
-        });
+        units.push(unit('word', w.id, 'ru-es', ruEs, esRu));
     }
   if (kinds.includes('grammar'))
     for (const g of input.grammar)
-      units.push({
-        kind: 'grammar',
-        id: g.id,
-        direction: 'gap',
-        state: st('grammar', g.id, 'gap'),
-      });
+      units.push(unit('grammar', g.id, 'gap', st('grammar', g.id, 'gap')));
   if (kinds.includes('verb'))
     for (const v of input.verbs)
-      for (const d of VERB_DIRECTIONS)
-        units.push({ kind: 'verb', id: v.id, direction: d, state: st('verb', v.id, d) });
+      for (const d of VERB_DIRECTIONS) units.push(unit('verb', v.id, d, st('verb', v.id, d)));
   return units;
 };
 
-/** Due and new units by priority; when there are none, every unit (practice). */
-const pickUnits = (input: SessionInput, units: Unit[]): { practice: boolean; units: Unit[] } => {
-  const sorted = shuffle(units, input.rng).sort((a, b) =>
-    compareByPriority(a.state, b.state, input.today),
-  );
-  const fresh = sorted.filter((u) => isDue(u.state, input.today));
-  return fresh.length > 0 ? { practice: false, units: fresh } : { practice: true, units: sorted };
+interface Lesson {
+  lesson: 'new' | 'repeat';
+  practice: boolean;
+  units: Unit[];
+}
+
+/**
+ * The units of this lesson (user, 2026-12-23): in a lesson of new material only never-seen units, in
+ * a repeat lesson only seen ones, the oldest untouched first, due or not. When the wanted kind is
+ * empty the other is given, so a lesson is never empty while the topics have anything.
+ */
+const pickLesson = (input: SessionInput, units: Unit[]): Lesson => {
+  const shuffled = shuffle(units, input.rng);
+  const fresh = shuffled.filter((u) => u.seen === undefined);
+  const old = shuffled
+    .filter((u) => u.seen !== undefined)
+    .sort((a, b) => compareByAge(a.seen, b.seen));
+  const repeat = isRepeatLesson(input.lesson ?? 1) ? old.length > 0 : fresh.length === 0;
+  const picked = repeat ? old : fresh;
+  return {
+    lesson: repeat ? 'repeat' : 'new',
+    practice: repeat && !picked.some((u) => u.state !== undefined && isDue(u.state, input.today)),
+    units: picked,
+  };
+};
+
+/** A lesson of new material brings at most `NEW_WORDS_PER_LESSON` words (both directions count once). */
+const capNewWords = (units: Unit[]): Unit[] => {
+  const ids = new Set<number>();
+  return units.filter((u) => {
+    if (u.kind !== 'word' || ids.has(u.id)) return true;
+    if (ids.size >= NEW_WORDS_PER_LESSON) return false;
+    ids.add(u.id);
+    return true;
+  });
 };
 
 const distractors = (answer: string, pool: readonly string[], n: number, rng: Rng): string[] => {
@@ -411,7 +451,6 @@ const withLearnCards = (
     }
   };
   let newWords: Unit[] = [];
-  let newCount = 0;
   const flush = () => {
     const cards = newWords.map((u) => byId.word.get(u.id)).filter((w) => w !== undefined);
     out.push(...cards.map(learnCard));
@@ -419,23 +458,25 @@ const withLearnCards = (
     newWords = [];
   };
   for (const u of units) {
-    if (u.kind === 'word' && u.state === undefined && u.direction === 'es-ru') {
-      if (newCount >= NEW_PER_SESSION) continue;
-      newCount++;
+    if (u.kind === 'word' && u.seen === undefined && u.direction === 'es-ru') {
       newWords.push(u);
-      if (newWords.length === LEARN_CHUNK) flush();
+      if (newWords.length === NEW_WORDS_PER_LESSON) flush();
       continue;
     }
-    if (u.state === undefined && u.kind !== 'word') flush();
+    if (u.seen === undefined) flush();
     emit(u);
   }
   flush();
   return out;
 };
 
-/** A match round after every MATCH_EVERY exercises, from the session's words. */
-const withMatchRounds = (exercises: Exercise[], input: SessionInput): Exercise[] => {
-  const pool = input.words.length >= MATCH_PAIRS ? input.words : [];
+/** A match round after every MATCH_EVERY exercises, from the lesson's own words. */
+const withMatchRounds = (
+  exercises: Exercise[],
+  input: SessionInput,
+  words: readonly Word[],
+): Exercise[] => {
+  const pool = words.length >= MATCH_PAIRS ? words : [];
   if (pool.length === 0) return exercises;
   const out: Exercise[] = [];
   exercises.forEach((e, i) => {
@@ -449,28 +490,6 @@ const withMatchRounds = (exercises: Exercise[], input: SessionInput): Exercise[]
     }
   });
   return out;
-};
-
-/**
- * Mixed: the first chunk of new words always opens the session, so a learner with many due words
- * still meets new ones (user, 2026-12-16: Mixed showed no new-word cards); then due items, then
- * more new words, then new grammar and verbs (R5).
- */
-const newWordsFirst = (units: Unit[]): Unit[] => {
-  let reserved = 0;
-  const rank = (u: Unit) => {
-    if (u.state !== undefined) return 1;
-    if (u.kind !== 'word') return 3;
-    if (u.direction === 'es-ru' && reserved < LEARN_CHUNK) {
-      reserved++;
-      return 0;
-    }
-    return 2;
-  };
-  return units
-    .map((u, i) => ({ u, i, r: rank(u) }))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
-    .map((x) => x.u);
 };
 
 /** "el libro" → "libro"; "el/la estudiante" → "estudiante" (for linking a word to a verb). */
@@ -513,8 +532,6 @@ export const relatedIndex = (
   };
 };
 
-/** Words take at most this share of a Mixed session when grammar or verb tasks exist. */
-export const MIXED_WORD_SHARE = 2 / 3;
 /** At most this many related tasks follow a word. */
 export const RELATED_PER_WORD = 2;
 
@@ -534,8 +551,9 @@ const pickRelated = (free: Unit[], input: SessionInput): Unit[] => {
 };
 
 /**
- * Mixed (R6): words first among new items, each followed by its related verb and grammar tasks,
- * and room kept for grammar and verbs; learn cards and match rounds as before.
+ * Mixed (R6, user 2026-12-23): a lesson of new material (new words first, each followed by its
+ * related verb and grammar tasks, then new grammar and verbs) or a repeat lesson (everything seen,
+ * the oldest untouched first, no new material).
  */
 const ALL_KINDS = ['word', 'grammar', 'verb'] as const;
 
@@ -551,27 +569,21 @@ const mixedSession = (input: SessionInput): Session => {
   const all = { ...input, verbs, grammar };
   const byId = lookup(all);
   const every = unitsOf(all, ALL_KINDS, true);
-  const { practice, units: picked } = pickUnits(input, unitsOf(input, ALL_KINDS, true));
-  const units = withTables(picked);
+  const { lesson, practice, units: picked } = pickLesson(input, unitsOf(input, ALL_KINDS, true));
+  const repeat = lesson === 'repeat';
+  const units = withTables(repeat ? picked : capNewWords(picked));
   const related = relatedIndex(verbs, grammar, input.language);
   const unitsOfItem = groupBy(every, (u) => `${u.kind}:${String(u.id)}`);
   const used = new Set<string>();
-  const ordered = newWordsFirst(units);
-  const hasOthers = ordered.some((u) => u.kind !== 'word');
-  const wordBudget = hasOthers ? Math.ceil(input.size * MIXED_WORD_SHARE) : input.size;
+  // New words open a lesson of new material; a stable sort keeps the rest in place.
+  const ordered = repeat
+    ? units
+    : [...units.filter((u) => u.kind === 'word'), ...units.filter((u) => u.kind !== 'word')];
   const out: Unit[] = [];
   const followers = new Map<string, Unit[]>();
-  let wordSlots = 0;
-  // Units taken so far with their followers; once they fill the session nothing more is built
-  // (a session over a big bank otherwise built exercises for every word, 2026-12-15).
+  // Exercises planned so far (a new word is a card and a test); once they fill the session nothing
+  // more is built (a session over a big bank otherwise built exercises for every word, 2026-12-15).
   let planned = 0;
-  const full = () => planned >= input.size;
-  const take = (u: Unit) => {
-    for (const k of keysOf(u)) used.add(k);
-    out.push(u);
-    planned++;
-    if (u.kind === 'word') wordSlots += u.state === undefined ? 2 : 1;
-  };
   const relatedOf = (u: Unit): Unit[] => {
     const w = u.direction === 'es-ru' ? byId.word.get(u.id) : undefined;
     if (!w) return [];
@@ -583,27 +595,19 @@ const mixedSession = (input: SessionInput): Session => {
     planned += chosen.length;
     return chosen;
   };
-  const words = ordered.filter((u) => u.kind === 'word');
-  // Words up to their share (the last may overshoot; the session is cut below), each with its
-  // related tasks; then grammar and verbs; then more words if room is left.
-  for (const u of words) {
-    if (wordSlots >= wordBudget || full()) break;
-    take(u);
-    followers.set(unitKey(u), relatedOf(u));
-  }
   for (const u of ordered) {
-    if (full()) break;
-    if (u.kind !== 'word' && !keysOf(u).some((k) => used.has(k))) take(u);
+    if (planned >= input.size) break;
+    if (keysOf(u).some((k) => used.has(k))) continue;
+    for (const k of keysOf(u)) used.add(k);
+    out.push(u);
+    planned += u.kind === 'word' && u.seen === undefined ? 2 : 1;
+    if (!repeat) followers.set(unitKey(u), relatedOf(u));
   }
-  for (const u of words) {
-    if (full()) break;
-    if (!used.has(unitKey(u))) {
-      take(u);
-      followers.set(unitKey(u), relatedOf(u));
-    }
-  }
-  const exercises = withMatchRounds(withLearnCards(out, all, byId, followers), input);
-  return { practice, exercises: exercises.slice(0, input.size) };
+  const lessonWords = [...new Set(out.filter((u) => u.kind === 'word').map((u) => u.id))]
+    .map((id) => byId.word.get(id))
+    .filter((w) => w !== undefined);
+  const exercises = withMatchRounds(withLearnCards(out, all, byId, followers), input, lessonWords);
+  return { lesson, practice, exercises: exercises.slice(0, input.size) };
 };
 
 const groupBy = <T>(xs: readonly T[], key: (x: T) => string): Map<string, T[]> => {
@@ -624,18 +628,26 @@ const KINDS_BY_MODE: Record<Exclude<Mode, 'learn' | 'match' | 'mixed'>, readonly
   verbs: ['verb'],
 };
 
+/** The distinct words of a lesson's units, in order, with the unit that brought each. */
+const distinctWords = (units: Unit[]): Unit[] => [
+  ...new Map(units.filter((u) => u.kind === 'word').map((u) => [u.id, u])).values(),
+];
+
 export const buildSession = (input: SessionInput): Session => {
   const byId = lookup(input);
   if (input.mode === 'learn') {
-    const { practice, units } = pickUnits(input, unitsOf(input, ['word'], true));
-    const ids = [...new Set(units.map((u) => u.id))];
-    const cards = ids.map((id) => byId.word.get(id)).filter((w) => w !== undefined);
-    return { practice, exercises: cards.slice(0, input.size).map(learnCard) };
+    // Cards, then each word is tested: a card alone wrote no progress, so the next lesson brought
+    // the very same words (user, 2026-12-23).
+    const l = pickLesson(input, unitsOf(input, ['word'], true));
+    const chosen = distinctWords(l.units).slice(0, NEW_WORDS_PER_LESSON);
+    const cards = chosen.map((u) => byId.word.get(u.id)).filter((w) => w !== undefined);
+    const tests = chosen.map((u) => exerciseFor(u, input, byId)).filter((e) => e !== undefined);
+    return { ...l, exercises: [...cards.map(learnCard), ...tests] };
   }
   if (input.mode === 'match') {
-    const { practice, units } = pickUnits(input, unitsOf(input, ['word'], false));
-    const words = [...new Set(units.map((u) => u.id))]
-      .map((id) => byId.word.get(id))
+    const l = pickLesson(input, unitsOf(input, ['word'], false));
+    const words = distinctWords(l.units)
+      .map((u) => byId.word.get(u.id))
       .filter((w) => w !== undefined);
     const filled =
       words.length >= MATCH_PAIRS ? words : [...words, ...shuffle(input.bank, input.rng)];
@@ -652,17 +664,18 @@ export const buildSession = (input: SessionInput): Session => {
       );
       if (round) rounds.push(round);
     }
-    return { practice, exercises: rounds };
+    return { lesson: l.lesson, practice: l.practice, exercises: rounds };
   }
   if (input.mode === 'mixed') return mixedSession(input);
-  const picked = pickUnits(input, unitsOf(input, KINDS_BY_MODE[input.mode], false));
+  const l = pickLesson(input, unitsOf(input, KINDS_BY_MODE[input.mode], false));
+  const picked = l.lesson === 'new' ? capNewWords(l.units) : l.units;
   const exercises: Exercise[] = [];
-  for (const u of input.mode === 'verbs' ? withTables(picked.units) : picked.units) {
+  for (const u of input.mode === 'verbs' ? withTables(picked) : picked) {
     if (exercises.length >= input.size) break;
     const e = exerciseFor(u, input, byId);
     if (e) exercises.push(e);
   }
-  return { practice: picked.practice, exercises };
+  return { lesson: l.lesson, practice: l.practice, exercises };
 };
 
 /** The whole material of an app: what a session is built from (the Worker and the offline app). */

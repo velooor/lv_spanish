@@ -26,7 +26,7 @@ test('add a topic, import words, learn them and see progress', async ({ page }) 
   await expect(page.getByRole('status')).toHaveText('Добавлено: 5');
 
   await page.getByRole('link', { name: /Учить/ }).click();
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     await expect(page.getByText('Новое слово')).toBeVisible();
     await page.getByRole('button', { name: 'Запомнил' }).click();
   }

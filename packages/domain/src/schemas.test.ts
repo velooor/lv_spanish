@@ -135,6 +135,7 @@ describe('labels and API bodies', () => {
       mode: 'mixed',
       today: '2026-12-14',
       size: 20,
+      lesson: 1,
     });
     expect(sessionQuerySchema.safeParse({ topics: '1', today: '2026-02-30' }).success).toBe(false);
   });

@@ -29,7 +29,11 @@ const setup = () => {
   const api = fakeApi({
     topics: vi.fn(() => Promise.resolve([topic(1)])),
     session: vi.fn(() =>
-      Promise.resolve({ practice: false, exercises: [choice(1), choice(2), choice(3)] }),
+      Promise.resolve({
+        lesson: 'new' as const,
+        practice: false,
+        exercises: [choice(1), choice(2), choice(3)],
+      }),
     ),
   });
   renderWith(<App />, api);

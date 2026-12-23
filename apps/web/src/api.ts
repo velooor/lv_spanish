@@ -73,7 +73,7 @@ export interface Api {
   prompt: () => Promise<Prompt>;
   savePrompt: (text: string) => Promise<Prompt>;
   schema: () => Promise<{ json: string }>;
-  session: (topics: number[], mode: Mode, today: string) => Promise<Session>;
+  session: (topics: number[], mode: Mode, today: string, lesson?: number) => Promise<Session>;
   /** `id` (the Android app's batch id, R20) makes a resent batch count once. */
   answer: (today: string, answers: Answer[], id?: string) => Promise<void>;
   /** R20: the offline copy, only the parts whose version differs from `have`. */
@@ -172,8 +172,11 @@ export const httpApi = (base: string, fetcher: Fetch = (u, i) => fetch(u, i), au
     prompt: () => call('GET', '/prompt'),
     savePrompt: (text) => call('PUT', '/prompt', { text }),
     schema: () => call('GET', '/schema'),
-    session: (topics, mode, today) =>
-      call('GET', `/session?topics=${topics.join(',')}&mode=${mode}&today=${today}`),
+    session: (topics, mode, today, lesson = 1) =>
+      call(
+        'GET',
+        `/session?topics=${topics.join(',')}&mode=${mode}&today=${today}&lesson=${String(lesson)}`,
+      ),
     answer: async (today, answers, id) => {
       await call('POST', '/answers', id ? { today, answers, id } : { today, answers });
     },

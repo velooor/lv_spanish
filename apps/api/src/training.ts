@@ -99,7 +99,7 @@ const loadBank = async (db: Q): Promise<Bank | null> => {
 
 export const createSession = async (
   db: Q,
-  query: { topics: number[]; mode: Mode; today: Day; size: number },
+  query: { topics: number[]; mode: Mode; today: Day; size: number; lesson?: number },
   rng: Rng,
   userId: number,
   language: Language,
@@ -125,6 +125,7 @@ export const createSession = async (
     mode: query.mode,
     today: query.today,
     size: query.size,
+    ...(query.lesson === undefined ? {} : { lesson: query.lesson }),
     rng,
   });
 };

@@ -7,7 +7,15 @@ import { ExerciseView } from '../exercises/ExerciseView.tsx';
 import { usePlatform } from '../platform.ts';
 import { useToast } from '../toast.tsx';
 import { useAsync } from '../useAsync.ts';
-import { MODE_LABELS, readMode, readTopics, saveMode, saveTopics } from './prefs.ts';
+import {
+  MODE_LABELS,
+  readLesson,
+  readMode,
+  readTopics,
+  saveLesson,
+  saveMode,
+  saveTopics,
+} from './prefs.ts';
 import { type Mark, Runway } from './Runway.tsx';
 import { resumeAt, useRuns } from './run.ts';
 import { useOffline } from '../offline/offline.ts';
@@ -149,8 +157,11 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
     const run = runs.get();
     return run?.key === key ? run : null;
   });
+  // The lesson's number: every 6th is a repeat, the rest bring new material (user, 2026-12-23).
+  const [lessonNo] = useState(() => readLesson(platform, mode));
   const { data: session, error } = useAsync<Session>(
-    () => (kept ? Promise.resolve(kept.session) : api.session(topics, mode, platform.today())),
+    () =>
+      kept ? Promise.resolve(kept.session) : api.session(topics, mode, platform.today(), lessonNo),
     [],
   );
   const [index, setIndex] = useState(kept ? resumeAt(kept) : 0);
@@ -201,11 +212,26 @@ const RoundView = ({ topics, mode, onAgain }: RoundProps) => {
       </div>
     );
   const current = exercises[index];
-  if (!current) return <Summary score={score} onAgain={onAgain} />;
+  if (!current)
+    return (
+      <Summary
+        score={score}
+        onAgain={onAgain}
+        onDone={() => {
+          saveLesson(platform, mode, lessonNo + 1);
+        }}
+      />
+    );
   return (
     <>
-      {session.practice && index === 0 && (
-        <p className="muted">На сегодня всё повторено — это дополнительная практика.</p>
+      {index === 0 && (
+        <p className="muted">
+          {session.lesson === 'repeat'
+            ? session.practice
+              ? 'Повторение: сначала то, что давно не трогали. На сегодня всё повторено — это дополнительная практика.'
+              : 'Повторение: сначала то, что давно не трогали.'
+            : 'Новый материал.'}
+        </p>
       )}
       <Runway total={exercises.length} index={index} marks={marks} />
       <ExerciseView key={index} exercise={current} onAnswers={onAnswers} onNext={onNext} />
@@ -246,9 +272,11 @@ const KeysLegend = () => (
 const Summary = ({
   score,
   onAgain,
+  onDone,
 }: {
   score: { right: number; total: number };
   onAgain: () => void;
+  onDone: () => void;
 }) => {
   const language = useLanguage();
   // The Android app sends the session's answers at its end (R20).
@@ -256,6 +284,10 @@ const Summary = ({
   useEffect(() => {
     void offline?.sync();
   }, [offline]);
+  // The lesson is done: the next one is the following number.
+  useEffect(() => {
+    onDone();
+  }, [onDone]);
   // Keyboard (R15): Enter starts another session.
   useKeys((e) => {
     if (isGo(e, 'Enter')) {

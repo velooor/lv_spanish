@@ -217,6 +217,8 @@ export const sessionQuerySchema = z.object({
   mode: z.enum(MODES).default('mixed'),
   today: daySchema,
   size: z.coerce.number().int().min(1).max(60).default(20),
+  /** The lesson's number in this mode (every 6th is a repeat lesson; user, 2026-12-23). */
+  lesson: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
 
 export const ITEM_KINDS = ['word', 'grammar', 'verb'] as const;

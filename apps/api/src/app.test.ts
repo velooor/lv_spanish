@@ -275,11 +275,12 @@ describe('training (R5–R8)', () => {
 
   it('starts with learn cards and moves answered items out until due', async () => {
     const id = await setup();
-    const s = await call<{ practice: boolean; exercises: { type: string }[] }>(
+    const s = await call<{ lesson: string; practice: boolean; exercises: { type: string }[] }>(
       'GET',
       `/session?topics=${String(id)}&today=${TODAY}`,
     );
     expect(s.body.practice).toBe(false);
+    expect(s.body.lesson).toBe('new');
     expect(s.body.exercises[0]?.type).toBe('learn');
 
     const word = (await call<{ id: number }[]>('GET', '/words')).body[0]!;
@@ -294,9 +295,14 @@ describe('training (R5–R8)', () => {
     expect(test.body.exercises.some((e) => e.itemId === word.id && e.direction === 'es-ru')).toBe(
       false,
     );
-    expect(test.body.exercises.some((e) => e.itemId === word.id && e.direction === 'ru-es')).toBe(
-      true,
+    // A word that was answered is no new material: both directions wait for the repeat lesson.
+    expect(test.body.exercises.some((e) => e.itemId === word.id)).toBe(false);
+    const repeat = await call<{ lesson: string; exercises: { itemId: number }[] }>(
+      'GET',
+      `/session?topics=${String(id)}&today=${TODAY}&mode=test&lesson=6`,
     );
+    expect(repeat.body.lesson).toBe('repeat');
+    expect(repeat.body.exercises.every((e) => e.itemId === word.id)).toBe(true);
 
     for (const mode of ['grammar', 'verbs', 'match', 'learn']) {
       const r = await call<{ exercises: unknown[] }>(
